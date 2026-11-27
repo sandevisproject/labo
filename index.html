@@ -269,6 +269,35 @@ body:has(#secretBar:not([hidden])) .secrettoast{top:calc(env(safe-area-inset-top
 .volhint b{font:600 1.35rem/1.1 var(--sans,Geist,Arial,sans-serif)}
 .volhint span{font:400 .95rem/1.3 var(--sans,Geist,Arial,sans-serif);color:#e0d2c3}
 @keyframes volblink{50%{opacity:.25}}
+.splash{position:fixed;inset:0;z-index:40;background:#050505;overflow:hidden;cursor:pointer;transition:opacity .45s ease}
+.splash.out{pointer-events:none;background:rgba(5,5,5,0);transition:background 1.3s .15s cubic-bezier(.4,0,.2,1)}
+.splash.clear.out .hero,.splash.out .hero{transform:translate(-50%,-50%) scale(2.6);opacity:0;filter:drop-shadow(0 0 50px rgba(92,242,192,.8));transition:transform 1.5s cubic-bezier(.25,.6,.3,1),opacity 1.2s .2s ease,filter .5s}
+.splash.clear.out .sn,.splash.out .sn{opacity:0;transition:opacity .5s}
+.splash .burst{position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(92,242,192,0) 52%,rgba(92,242,192,.55) 60%,rgba(242,242,238,.35) 63%,rgba(92,242,192,.18) 66%,rgba(92,242,192,0) 71%)}
+.splash.out .burst{animation:burst 1.6s .05s cubic-bezier(.2,.6,.3,1) both}
+@keyframes burst{0%{opacity:0;transform:scale(.08)}15%{opacity:1}100%{opacity:0;transform:scale(1.15)}}
+.splash.flash{background:#f2f2ee}
+.splash .pc{position:absolute;display:block;transform-origin:50% 50%;animation:pcIn .14s steps(2,end) both}
+.splash .pc svg{display:block;width:100%;height:100%;overflow:visible}
+.splash .pc.f svg{color:#f2f2ee} .splash .pc.c svg{color:#5cf2c0} .splash .pc.r svg{color:#ff2a1f}
+.splash .pc.o svg path{fill:none;stroke:#f2f2ee;stroke-width:26}
+.splash .pc.oc svg path{fill:none;stroke:#5cf2c0;stroke-width:26}
+.splash .pc.k{background:#f2f2ee;padding:.6vmin} .splash .pc.k svg{color:#050505}
+.splash .pc.kc{background:#5cf2c0;padding:.6vmin} .splash .pc.kc svg{color:#050505}
+.splash.flash .pc.f svg,.splash.flash .pc.o svg path{color:#050505;stroke:#050505}
+.splash .tx{position:absolute;font:500 clamp(.55rem,1.4vmin,.8rem)/1.25 var(--mono);letter-spacing:.22em;text-transform:uppercase;color:#f2f2ee;white-space:nowrap;animation:pcIn .14s steps(2,end) both}
+.splash .tx.c{color:#5cf2c0}
+.splash.flash .tx{color:#050505}
+.splash.clear .pc,.splash.clear .tx{animation:none;opacity:0}
+.splash .hero{position:absolute;left:50%;top:50%;height:min(44vh,60vw);aspect-ratio:1820/2940;transform:translate(-50%,-50%) scale(1.08);opacity:0;color:#f2f2ee;transition:opacity .18s,transform .5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 26px rgba(92,242,192,.35))}
+.splash .hero svg{width:100%;height:100%;display:block}
+.splash.clear .hero{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.splash.wait .hero{animation:heroWait 1.4s ease-in-out infinite}
+.splash .sn{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);text-align:center;font:500 .68rem/1 var(--mono);letter-spacing:.34em;text-transform:uppercase;color:#f2f2ee;opacity:0;transition:opacity .3s .15s}
+.splash.clear .sn{opacity:.75}
+@keyframes pcIn{from{opacity:0;transform:var(--t) scale(1.18)}to{opacity:1;transform:var(--t)}}
+@keyframes heroWait{50%{filter:drop-shadow(0 0 44px rgba(92,242,192,.6))}}
+@media (prefers-reduced-motion:reduce){.splash .pc,.splash .tx{animation:none}}
 .fwmsg{position:fixed;z-index:6;left:50%;top:12%;width:min(860px,90vw);transform:translateX(-50%);text-align:center;pointer-events:none;font:400 clamp(1.9rem,5.2vw,4rem)/1.12 var(--serif);font-style:italic;color:#fff8ea;text-shadow:0 2px 26px rgba(0,0,0,.85),0 0 40px rgba(255,180,90,.45);opacity:0;transition:opacity .8s}
 .fwmsg.show{opacity:1}
 @media (max-width:640px){.fwmsg{top:19%}}
@@ -518,6 +547,59 @@ body.in-world .top,body.in-world .ctl-row,body.in-world .hud::before{opacity:0;v
 <button class="phonebtn" id="phoneBtn" type="button" hidden><span class="pi"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" fill="currentColor"/></svg></span><span><small id="phoneSmall">Brian t’appelle</small><span id="phoneLabel">Décrocher</span></span></button>
 <div class="volhint" id="volHint" role="status" hidden><svg viewBox="0 0 48 48" width="74" height="74" aria-hidden="true"><path d="M8 18h8l10-8v28l-10-8H8z" fill="currentColor"/><path class="w1" d="M31 17a9 9 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path class="w2" d="M36 12a16 16 0 0 1 0 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg><b>Monte le son</b><span id="volSub">Brian va te parler</span></div>
 <div class="chomp" id="chomp" aria-hidden="true" hidden><b>CROC !</b></div>
+<div class="splash" id="splash" aria-hidden="true"><svg width="0" height="0" style="position:absolute"><symbol id="lamb" viewBox="600 0 1820 2940"><path fill="currentColor" d="M639.61,2762.25l744.94-1630-38.83-211.73c-18.78-18.2-204.03,92.62-245.06,94.82-30.75,1.65-50.83-59.92-58.39-86.42l262-119.3c-36.34-255.92-336.57-454.1-492.28-166.69-43.46,80.21-6.12,196.43-103.08,180.77-7.93-697.18,598.81-806.76,720.07-83.11,25.63,22.94,219.21-97.79,256.69-97.07,26.68.51,53.84,54.73,59.68,78.74,5.56,22.87-52.78,39.23-71.74,48.45-63.94,31.09-134.55,58.25-201.55,82.25l-2.88,18.96c106.3,403.81,166.98,830.73,279.28,1231.5,35.82,127.83,82.64,319.73,201.95,393.48,146.08,90.29,270.42,22.19,323.94-128.52,21.93-61.77-9.5-133.18,82.24-118.53,30.24,271.94-119.91,666.92-457.41,505.99-156.15-74.46-175.27-233.9-227.89-381.38l-186.83-802.96-512.52,1190.75h-332.33Z"/></symbol></svg><div class="hero"><svg><use href="#lamb"/></svg></div><div class="sn">GAILLARDET Brian</div><div class="burst"></div></div>
+<script>
+(() => {
+  // écran d'ouverture : un collage de λ barrés (le vrai logo) façon flyer techno, puis le logo seul au centre, puis le labo
+  const el = document.getElementById('splash'), hero = el.querySelector('.hero');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let vt = 0, lastNow = 0; const COLLAGE = reduced ? 0 : 1900, MIN = reduced ? 700 : 2900, MAX = 9000;
+  const W = innerWidth, H = innerHeight, vm = Math.min(W, H) / 100;
+  const looks = ['f', 'f', 'f', 'o', 'o', 'k', 'c', 'oc', 'f', 'o', 'kc', 'f'];
+  const shapes = ['', '', 'scaleX(.5)', 'scaleX(1.7)', 'skewX(-14deg)', 'scaleY(.6)', 'rotate(90deg)', 'scaleX(-1)', 'skewX(12deg) scaleX(.7)', ''];
+  const words = ['λ / 01', 'LE LABO', 'BRIAN GAILLARDET', 'DIRECTION ARTISTIQUE', 'IMAGE · STRATÉGIE', '00:00 — 06:00', 'λ λ λ', 'SOUS-SOL', 'LIVE', 'N° 2026'];
+  const N = 42; let k = 0, red = false;
+  function piece() {
+    const big = Math.random() < 0.16, sz = Math.min(H * 0.9, (big ? 26 + Math.random() * 34 : 4 + Math.random() * 16) * vm), wd = sz * 0.62;
+    const d = document.createElement('div'); let look = looks[(Math.random() * looks.length) | 0];
+    if (!red && k > 10 && Math.random() < 0.2) { look = 'r'; red = true; }
+    d.className = 'pc ' + look;
+    const t = shapes[(Math.random() * shapes.length) | 0];
+    d.style.width = wd + 'px'; d.style.height = sz + 'px';
+    const sx = /scaleX\(1\.7|rotate\(90/.test(t) ? 1.7 : 1, m = 8 + (sx - 1) * wd / 2 + (/skew/.test(t) ? sz * 0.14 : 0), mh = /rotate\(90/.test(t) ? (sz - wd) / 2 : 0;
+    d.style.left = (m + Math.random() * Math.max(0, W - wd - 2 * m)) + 'px'; d.style.top = (8 - mh + Math.random() * Math.max(0, H - sz - 16 + 2 * mh)) + 'px';
+    d.style.setProperty('--t', t || 'none'); d.style.transform = t || 'none';
+    d.innerHTML = '<svg viewBox="'+'600 0 1820 2940'+'" preserveAspectRatio="none"><use href="#lamb"/></svg>';
+    el.insertBefore(d, hero);
+    if (Math.random() < 0.45) {
+      const tx = document.createElement('div'); tx.className = 'tx' + (Math.random() < 0.3 ? ' c' : '');
+      tx.textContent = words[(Math.random() * words.length) | 0];
+      tx.style.left = (Math.random() * (W - 120)) + 'px'; tx.style.top = (Math.random() * (H - 20)) + 'px'; tx.style.setProperty('--t', 'none');
+      el.insertBefore(tx, hero);
+    }
+    k++;
+  }
+  let landed = false, gone = false, flashed = 0; const tStart = performance.now();
+  function out() { if (gone) return; gone = true; el.classList.remove('wait'); el.classList.add('out'); setTimeout(() => el.remove(), reduced ? 500 : 1800); }
+  function tick(now) {
+    if (gone) return;
+    vt += lastNow ? Math.min(50, now - lastNow) : 0; lastNow = now; const t = vt;   // le temps n'avance pas quand la page est occupée à charger
+    if (!landed) {
+      const want = Math.min(N, Math.floor(N * Math.pow(Math.min(1, t / Math.max(1, COLLAGE * 0.92)), 0.8)));
+      while (k < want) piece();
+      if (!reduced && ((flashed === 0 && t > 700) || (flashed === 1 && t > 1450))) { flashed++; el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 70); }
+      if (t >= COLLAGE) { landed = true; el.classList.add('clear'); }
+    } else {
+      if (t >= MIN && window.__laboReady) { out(); return; }
+      if (t >= MIN + 300) el.classList.add('wait');
+      if (now - tStart >= MAX) { out(); return; }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  el.addEventListener('click', () => { if (landed && window.__laboReady) out(); });
+})();
+</script>
 <div class="bootmsg" id="bootMsg" role="status">Le labo s’allume…</div>
 <div class="eggpop" id="eggPop" role="status" aria-live="polite"></div>
 <div class="fwmsg" id="fwMsg" role="status" aria-live="polite">Je te remercie du temps que tu as pris pour regarder mon site.</div>
@@ -5082,7 +5164,7 @@ window.LeilaTalk = (() => {
 
   /* ---------- Boucle ---------- */
   let dtReal = 0.016, running = !reduced, raf = 0, last = performance.now(), time = 12, spawnClock = 0;
-  let introT = (reduced || window.LaboPanel.current()) ? 1 : 0;
+  let introT = 1;   // l'escalier est remplacé par l'écran du logo
   const INTRO_DUR = 8;
   let lightLevel = 0.3, readClock = 0, strikesWindow = [], neonDip = 0, neonNext = 6;
 
@@ -5168,7 +5250,7 @@ window.LeilaTalk = (() => {
         const avg = preSum / 10;
         if (avg > 30) { rtScene.samples = 0; rtScene.dispose(); }
         if (avg > 48) { PR = Math.max(0.8, PR * 0.8); renderer.setPixelRatio(PR); resize(); }
-        const bm = document.getElementById('bootMsg'); if (bm) bm.remove();
+        const bm = document.getElementById('bootMsg'); if (bm) bm.remove(); window.__laboReady = true;
       }
     }
     if (introT < 1) { introT = Math.min(1, introT + dtReal / INTRO_DUR); if (introT >= 1) endIntro(); }
@@ -5208,7 +5290,7 @@ window.LeilaTalk = (() => {
     updateDark(now / 1000, dt);
     renderer.shadowMap.needsUpdate = !(activeWorld && worldT >= 1) && (frameN % 3 === 0 || !!activeEvent);
     renderAll();
-    if (firstFrame) { firstFrame = false; last = performance.now(); if (introT >= 1) { preN = 0; const bm = document.getElementById('bootMsg'); if (bm) bm.remove(); } }
+    if (firstFrame) { firstFrame = false; last = performance.now(); if (!introEnded) endIntro(); if (preN <= 0) window.__laboReady = true; if (introT >= 2) { preN = 0; const bm = document.getElementById('bootMsg'); if (bm) bm.remove(); } }
     const settling = darkGoal === 1 || dark > 0 || introT < 1 || anyBusy() || worldBusy() || focusT !== focusGoal || vfBite >= 0 || glideT < 1 || spots.some(s => Math.abs(s.hover - (hovered === s || focusSpot === s || selectedSpot === s ? 1 : 0)) > 0.01);
     if (!raf && (running || dragging || settling || zoomCur !== zoomGoal || mwOn || exShake > 0 || (exFall >= 0 && exLock.visible) || fwActive || Math.abs(dragYaw - curYaw) > 1e-3 || Math.abs(hoverX - curHX) > 1e-3)) raf = requestAnimationFrame(frame);
   }
