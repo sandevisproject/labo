@@ -784,11 +784,7 @@ window.LaboPanel = (() => {
       images: [
         { src: 'assets/garcon-printemps/01.webp', w: 2000, h: 2000,
           alt: 'Photo mise en scène vue d’en haut : une personne en bonnet pousse un caddie chargé d’une guitare et d’un accordéon, devant un mannequin en chapeau de cowboy allongé sur un canapé en cuir, à côté d’une machine à laver.', kind: 'Pochette', title: 'Poupée de cire' },
-        { src: 'assets/garcon-printemps/ifbd.webp', w: 1600, h: 1600, kind: 'Pochette', title: 'Il fait beau dehors', alt: 'Pochette : Garçon Printemps assis dans l’herbe à côté d’une tondeuse, devant une haie fleurie.' },
-        { src: 'assets/garcon-printemps/nnvpl.webp', w: 1600, h: 1600, kind: 'Pochette', title: 'Non ne viens pas là', alt: 'Pochette : Garçon Printemps assis en tailleur sur fond blanc, chapeau de fête sur la tête, un ballon rouge attaché au poignet.' },
         { src: 'assets/garcon-printemps/affiche-tournee.webp', w: 1080, h: 1350, kind: 'Affiche', title: 'En tournée', desc: 'Neuf dates de Dijon à Lille, dont Les Trois Baudets, La Gaîté Lyrique, Bars en Trans et Le Splendid.', alt: 'Affiche de tournée : Garçon Printemps en maillot numéro 17 et casquette rouge, penché vers l’objectif, avec la liste des neuf dates.' },
-        { src: 'assets/garcon-printemps/vinyle.webp', w: 879, h: 879, kind: 'Vinyle', title: 'Il fait beau dehors', alt: 'Pochette de vinyle façon collage : portrait découpé de Garçon Printemps sur fond vert, entouré d’étoiles.' },
-        { src: 'assets/garcon-printemps/merch.webp', w: 1500, h: 1061, kind: 'Merch', title: 'Le t-shirt', alt: 'Deux t-shirts blancs : un visage en casquette verte au recto, « Il fait beau dehors » en lettres vertes au verso.' }
       ],
       videos: [
         { src: 'assets/garcon-printemps/video-baudets.mp4', w: 1280, h: 720, kind: 'Vidéo', title: 'Aux Trois Baudets' },
@@ -3201,8 +3197,9 @@ window.LeilaTalk = (() => {
   {
     const ims = projectImages('garcon-printemps');
     const GP_HANG = [[0, 0, 1.6], [0, -2.7, 1.6], [0, 2.7, 1.6], [1, -1.75, 1.35], [1, 1.75, 1.2], [1, -5.6, 1.05]];
-    ims.slice(0, GP_HANG.length).forEach((im, i) => {
-      const [li, sx, H] = GP_HANG[i], L = LINES[li];
+    const narrow = innerWidth / innerHeight < 0.9, hang = ims.length <= 2 ? (narrow ? [[0, -0.88, 1.25], [0, 0.88, 1.25]] : [[0, -1.45, 1.6], [0, 1.45, 1.6]]) : GP_HANG;   // peu de visuels : on les centre sur le fil de devant
+    ims.slice(0, hang.length).forEach((im, i) => {
+      const [li, sx, H] = hang[i], L = LINES[li];
       const pr = hangPrint(field, HOLE_X + sx, lineY(L, sx), L.z, Object.assign({}, im, { H }), 'Garçon Printemps', i);
       W_GP.prints.push(pr); W_GP.frames.push(...pr.hit);
     });
@@ -4468,8 +4465,8 @@ window.LeilaTalk = (() => {
   const pmHero = pmPrint('assets/photomathon/serie/cover.webp', 2, 2, PM_STORY, 'salle', herit);
   pmHero.g.position.set(0, 2.55, -0.45);
   const PM_KIND = 'Photomaton · M4DEN';
-  const pmSerie = [['ailes', 933, 1400, 'Les ailes'], ['rouge', 933, 1400, 'Le portrait rouge'], ['poisson', 933, 1400, 'Poisson rouge'], ['tag', 989, 1400, 'Le tag'], ['sang', 990, 1400, 'La silhouette rouge'], ['alternative', 1500, 1065, 'La pochette alternative'], ['cereales', 1500, 964, 'La boîte de céréales'], ['ps4', 1600, 988, 'Le jeu PS4'], ['feu', 1500, 1000, 'La voiture en feu']].map(([n, iw, ih, title], i) => {
-    const tall = ih > iw, h = tall ? 1.6 : 1.85 * ih / iw, w = h * iw / ih;
+  const pmSerie = [['ailes', 933, 1400, 'Les ailes'], ['rouge', 933, 1400, 'Le portrait rouge'], ['poisson', 933, 1400, 'Poisson rouge'], ['tag', 989, 1400, 'Le tag'], ['sang', 990, 1400, 'La silhouette rouge'], ['alternative', 1600, 1600, 'La pochette alternative'], ['cereales', 1500, 964, 'La boîte de céréales'], ['ps4', 1600, 988, 'Le jeu PS4'], ['feu', 1500, 1000, 'La voiture en feu']].map(([n, iw, ih, title], i) => {
+    const tall = ih >= iw, h = tall ? 1.6 : 1.85 * ih / iw, w = h * iw / ih;
     return pmPrint('assets/photomathon/serie/' + n + '.webp', w, h, { kind: PM_KIND, title, alt: 'Visuel de l’album Photomaton : ' + title + '.' }, 'serie', whiteRoom);
   });
   const PSX = 8;
@@ -5303,7 +5300,7 @@ window.LeilaTalk = (() => {
     pauseBtn.classList.add('icon'); pauseLabel.className = 'pg'; pauseLabel.textContent = running ? '❚❚' : '▶'; pauseBtn.setAttribute('aria-label', pl); pauseBtn.title = pl;
   }
   let introEnded = false;
-  function endIntro() { setTimeout(texRelease, 200); if (!introEnded && portrait && !window.LaboPanel.current()) setTimeout(() => window.LaboView.look('garcon-printemps'), 50); introEnded = true; introT = 1; setLabel(); requestRender(); }
+  function endIntro() { setTimeout(texRelease, 200); if (!introEnded && portrait && !window.LaboPanel.current() && !location.hash.slice(1)) setTimeout(() => { if (!activeWorld && !window.LaboPanel.current()) window.LaboView.look('garcon-printemps'); }, 50); introEnded = true; introT = 1; setLabel(); requestRender(); }
   function setRunning(on) {
     running = on; setLabel();
     if (on) { arcs.forEach(a => { if (a.life > 1e8) a.life = a.age + 0.25; }); requestRender(); }
