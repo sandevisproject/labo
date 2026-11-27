@@ -325,6 +325,8 @@ body:has(#secretBar:not([hidden])) .secrettoast{top:calc(env(safe-area-inset-top
 .rw-card p{margin:0;font-size:1.08rem;line-height:1.5;color:#e9dccd;font-weight:300}
 .rw-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
 .rw-go{border-color:rgba(255,225,77,.7);background:linear-gradient(180deg,rgba(255,225,77,.3),rgba(110,80,10,.2));text-decoration:none;padding:13px 18px}
+.eggreset{justify-self:start;background:none;border:0;padding:4px 0;color:var(--muted);font:500 .72rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.eggreset.sure{color:#ff8a7a}
 .rw-x{position:absolute;top:10px;right:12px;width:40px;height:40px;border:0;background:none;color:var(--muted);font-size:1.6rem;cursor:pointer;border-radius:50%}
 .rw-x:focus-visible{outline:2px solid #ffe14d}
 @media (max-width:640px){body.dark .mark{opacity:0;visibility:hidden}}
@@ -608,6 +610,7 @@ body.in-world .top,body.in-world .ctl-row,body.in-world .hud::before{opacity:0;v
     <div class="eyebrow" id="eggListN">0 sur 9</div>
     <h2 id="eggListT">La chasse aux easter eggs</h2>
     <ul class="egg-list" id="eggItems"></ul>
+    <button class="eggreset" id="eggReset" type="button" hidden>Recommencer la chasse</button>
     <button class="rw-x" id="eggListX" type="button" aria-label="Fermer">×</button>
   </div>
 </div>
@@ -766,8 +769,15 @@ window.LaboEggs = (() => {
     EGGS.forEach(([id, name, hint]) => { const li = document.createElement('li'), ok = found.includes(id), m = document.createElement('span'), t = document.createElement('span'); m.className = 'm'; m.textContent = ok ? '✓' : '?'; t.textContent = ok ? name : hint; if (!ok) t.className = 'todo'; li.append(m, t); ul.append(li); });
     $('eggListN').textContent = found.length + ' sur ' + total;
     { const li = document.createElement('li'), m = document.createElement('span'), t = document.createElement('span'); m.className = 'm'; m.textContent = '→'; t.textContent = found.length >= total ? 'Le cadenas est tombé : prends la sortie, la fin t’attend dehors.' : 'Trouve-les tous : le cadenas de la sortie tombera.'; li.append(m, t); ul.append(li); }
+    const rs = $('eggReset'); rs.hidden = !found.length; rs.classList.remove('sure'); rs.textContent = 'Recommencer la chasse';
     $('eggList').hidden = false; $('eggListX').focus();
   }
+  // remettre la chasse à zéro (tout est gardé dans le navigateur) : deux clics pour éviter les accidents
+  $('eggReset').addEventListener('click', () => {
+    const rs = $('eggReset');
+    if (!rs.classList.contains('sure')) { rs.classList.add('sure'); rs.textContent = 'Sûr ? Clique encore pour tout remettre à zéro'; return; }
+    found = []; save(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} location.reload();
+  });
   const closeList = () => { if ($('eggList').hidden) return; $('eggList').hidden = true; $('eggPill').focus({ preventScroll: true }); };
   $('eggPill').addEventListener('click', openList);
   $('eggListX').addEventListener('click', closeList);
