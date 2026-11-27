@@ -943,7 +943,9 @@ window.LaboPanel = (() => {
   if (matchMedia('(max-width: 640px)').matches) $('hintText').textContent = 'Flèches ou glisse pour regarder';
   function lockUi() { const E = window.LaboEggs, n = E ? Math.min(9, E.others()) : 0, open = E && E.unlocked(); $('lockChipT').textContent = open ? 'Dehors, c’est ouvert →' : 'Dehors · ' + n + '/9'; $('lockChip').classList.toggle('open', !!open); CAROUSEL[3][2] = open ? 'Le toit' : 'Cadenas · ' + n + '/9'; showC(false); }
   if (window.LaboEggs) { window.LaboEggs.onChange(lockUi); lockUi(); }
-  const start = location.hash.slice(1);
+  let start = location.hash.slice(1);
+  // le toit est la récompense finale : on n'y arrive jamais par un lien, seulement par le cadenas du labo
+  if (start === 'toit') { start = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   // lien direct (#setup, #leila…) : on attend que la 3D soit prête avant d'ouvrir, sinon on tomberait sur la fiche texte
   if (hasProject(start)) { let tries = 0; const go = () => { if (window.LaboWorld || tries++ > 60 || !window.WebGLRenderingContext) open(start, { instant: true }); else setTimeout(go, 100); }; setTimeout(go, 0); }
   function setNav(items, hint) {
@@ -4704,7 +4706,7 @@ window.LeilaTalk = (() => {
       telT += dt; telHand.position.set(0.12, 0.3, 0.02); telHand.rotation.set(0.3, 0, 0.6);
       if (telT >= 2) {
         const a = actx();
-        if (a && telVoiceBuf) { const src = a.createBufferSource(); src.buffer = telVoiceBuf; src.connect(a.destination); src.onended = () => { if (telVoice === src) telStop(true); }; src.start(); telVoice = src; telState = 'talking'; telUi(telState); }
+        if (a && telVoiceBuf) { const src = a.createBufferSource(), vg = a.createGain(); vg.gain.value = 0.45; src.buffer = telVoiceBuf; src.connect(vg).connect(a.destination); src.onended = () => { if (telVoice === src) telStop(true); }; src.start(); telVoice = src; telState = 'talking'; telUi(telState); }
         else { telState = 'talking'; telUi(telState); telT = 0; telNoVoice = true; }
       }
     } else if (telState === 'talking' && telNoVoice) { telT += dt; if (telT > 3) { telNoVoice = false; telStop(true); } }
