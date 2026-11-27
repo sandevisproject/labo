@@ -311,6 +311,9 @@ body:has(#secretBar:not([hidden])) .secrettoast{top:calc(env(safe-area-inset-top
 @keyframes pcIn{from{opacity:0;transform:var(--t) scale(1.18)}to{opacity:1;transform:var(--t)}}
 @keyframes heroWait{50%{filter:drop-shadow(0 0 114px rgba(92,242,192,.6))}}
 @media (prefers-reduced-motion:reduce){.splash .pc,.splash .tx{animation:none}}
+.djvig{position:fixed;inset:0;z-index:7;pointer-events:none;background:radial-gradient(75% 70% at 50% 45%,rgba(0,0,0,0) 35%,rgba(3,6,3,.82) 100%);opacity:0;transition:opacity 1.4s ease}
+.djvig.on{opacity:1}
+.djvig.out{transition-duration:.6s}
 .fwmsg{position:fixed;z-index:6;left:50%;top:12%;width:min(860px,90vw);transform:translateX(-50%);text-align:center;pointer-events:none;font:400 clamp(1.9rem,5.2vw,4rem)/1.12 var(--serif);font-style:italic;color:#fff8ea;text-shadow:0 2px 26px rgba(0,0,0,.85),0 0 40px rgba(255,180,90,.45);opacity:0;transition:opacity .8s}
 .fwmsg.show{opacity:1}
 @media (max-width:640px){.fwmsg{top:19%}}
@@ -561,6 +564,7 @@ body.in-world .top,body.in-world .ctl-row,body.in-world .hud::before{opacity:0;v
 <button class="zoomreset" id="zoomReset" type="button" hidden><span id="zoomN">×1,5</span> · Vue normale</button>
 <button class="phonebtn" id="phoneBtn" type="button" hidden><span class="pi"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z" fill="currentColor"/></svg></span><span><small id="phoneSmall">Brian t’appelle</small><span id="phoneLabel">Décrocher</span></span></button>
 <div class="volhint" id="volHint" role="status" hidden><svg viewBox="0 0 48 48" width="74" height="74" aria-hidden="true"><path d="M8 18h8l10-8v28l-10-8H8z" fill="currentColor"/><path class="w1" d="M31 17a9 9 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path class="w2" d="M36 12a16 16 0 0 1 0 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg><b>Monte le son</b><span id="volSub">Brian va te parler</span></div>
+<div class="djvig" id="djVig" aria-hidden="true"></div>
 <div class="chomp" id="chomp" aria-hidden="true" hidden><b>CROC !</b></div>
 <div class="splash" id="splash" aria-hidden="true"><svg width="0" height="0" style="position:absolute"><symbol id="lamb" viewBox="600 0 1820 2940"><path fill="currentColor" d="M639.61,2762.25l744.94-1630-38.83-211.73c-18.78-18.2-204.03,92.62-245.06,94.82-30.75,1.65-50.83-59.92-58.39-86.42l262-119.3c-36.34-255.92-336.57-454.1-492.28-166.69-43.46,80.21-6.12,196.43-103.08,180.77-7.93-697.18,598.81-806.76,720.07-83.11,25.63,22.94,219.21-97.79,256.69-97.07,26.68.51,53.84,54.73,59.68,78.74,5.56,22.87-52.78,39.23-71.74,48.45-63.94,31.09-134.55,58.25-201.55,82.25l-2.88,18.96c106.3,403.81,166.98,830.73,279.28,1231.5,35.82,127.83,82.64,319.73,201.95,393.48,146.08,90.29,270.42,22.19,323.94-128.52,21.93-61.77-9.5-133.18,82.24-118.53,30.24,271.94-119.91,666.92-457.41,505.99-156.15-74.46-175.27-233.9-227.89-381.38l-186.83-802.96-512.52,1190.75h-332.33Z"/></symbol></svg><div class="hero"><svg><use href="#lamb"/></svg></div><div class="sn">GAILLARDET Brian</div><div class="burst"></div></div>
 <script>
@@ -1220,11 +1224,49 @@ window.Booth = (() => {
 </script>
 <script>
 /* Parler à Garçon Printemps : un dialogue écrit à l'avance, on choisit ses questions. */
+/* Le DJ de Garçon Printemps : il sort d'un buisson, dans le coin, tout doucement. Creepy, mais drôle. */
+window.DJPeek = (() => {
+  let timers = [], ac = null, drone = null, onDone = null;
+  const later = (ms, f) => timers.push(setTimeout(f, ms));
+  function audio() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; } catch (e) { return null; } }
+  function startDrone() {
+    const a = audio(); if (!a) return;
+    const g = a.createGain(), f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0; g.connect(a.destination); f.connect(g);
+    const o1 = a.createOscillator(), o2 = a.createOscillator(); o1.type = o2.type = 'sawtooth'; o1.frequency.value = 55; o2.frequency.value = 58.3; o1.connect(f); o2.connect(f); o1.start(); o2.start();
+    g.gain.linearRampToValueAtTime(0.07, a.currentTime + 2.5); drone = { g, o1, o2 };
+  }
+  function stopDrone() { if (!drone || !ac) return; const d = drone; drone = null; d.g.gain.cancelScheduledValues(ac.currentTime); d.g.gain.setTargetAtTime(0, ac.currentTime, 0.08); setTimeout(() => { try { d.o1.stop(); d.o2.stop(); } catch (e) {} }, 400); }
+  function blip(fr, dur, vol, type) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(fr, a.currentTime); o.frequency.exponentialRampToValueAtTime(fr * 0.35, a.currentTime + dur); g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur + 0.05); }
+  const stage = k => { if (window.LaboView && window.LaboView.gpDJ) window.LaboView.gpDJ(k); };
+  const vig = document.getElementById('djVig');
+  function thump(v) { const a = audio(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(70, a.currentTime); o.frequency.exponentialRampToValueAtTime(38, a.currentTime + 0.16); g.gain.setValueAtTime(v, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.2); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 0.25); }
+  function heart(from, to) { let t = from, gap = 700; while (t < to) { const v = 0.18 + 0.2 * (t - from) / (to - from); later(t, () => thump(v)); later(t + 150, () => thump(v * 0.6)); t += gap; gap = Math.max(330, gap * 0.86); } }
+  function sting() { const a = audio(); if (!a) return; [233, 247, 349].forEach((fr, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.value = fr; g.gain.setValueAtTime(0, a.currentTime); g.gain.linearRampToValueAtTime(0.035, a.currentTime + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 1.6); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + 1.7); }); }
+  function hush(on) { if (!drone || !ac) return; drone.g.gain.cancelScheduledValues(ac.currentTime); drone.g.gain.setTargetAtTime(on ? 0.012 : 0.09, ac.currentTime, on ? 0.05 : 0.3); }
+  function reset() { timers.forEach(clearTimeout); timers = []; stopDrone(); stage('stop'); if (vig) vig.className = 'djvig'; }
+  function run(done) {
+    reset(); onDone = done;
+    if (!(window.LaboView && window.LaboView.gpDJ)) { if (done) done(); return; }
+    stage('focus'); startDrone(); if (vig) vig.classList.add('on');      // la caméra s'approche, l'écran se ferme sur les bords
+    heart(700, 4700);                                                      // un cœur qui bat de plus en plus vite
+    later(1300, () => stage('rustle'));                                    // un petit frisson dans le buisson…
+    later(2100, () => hush(true));                                         // … silence…
+    later(2500, () => { hush(false); stage('rustle2'); });                 // … et là, ça bouge vraiment
+    later(3000, () => stage('peek'));                                      // le bonnet, les lunettes
+    later(5000, () => { stage('rise'); sting(); });                        // il se lève et te fixe, accord qui grince
+    later(7000, () => { stage('talk'); blip(180, 0.5, 0.08, 'triangle'); });
+    later(8700, () => { stage('duck'); stopDrone(); blip(520, 0.25, 0.12, 'square'); if (vig) { vig.classList.add('out'); vig.classList.remove('on'); } });
+    later(9500, () => stage('back'));                                      // la caméra revient
+    later(10900, () => { const f = onDone; onDone = null; stage('stop'); if (vig) vig.className = 'djvig'; if (f) f(); });
+  }
+  run.stop = () => { onDone = null; reset(); };
+  return run;
+})();
 window.GPTalk = (() => {
   const $ = id => document.getElementById(id);
   const root = $('talk'), text = $('talkText'), choices = $('talkChoices');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const ASK = [['play', 'On joue avec tes fleurs ?'], ['who', 'C’est qui, Garçon Printemps ?'], ['mow', 'Pourquoi t’as une tondeuse ?'], ['san', 'Tu connais Brian ?'], ['listen', 'Où je peux t’écouter ?']];
+  const ASK = [['play', 'On joue avec tes fleurs ?'], ['who', 'C’est qui, Garçon Printemps ?'], ['mow', 'Pourquoi t’as une tondeuse ?'], ['san', 'Tu connais Brian ?'], ['dj', 'C’est qui ton DJ ?'], ['listen', 'Où je peux t’écouter ?']];
   const LINES = {
     invite: 'Hello, c’est Garçon Printemps !',
     start: 'Vas-y, demande-moi ce que tu veux.',
@@ -1233,6 +1275,7 @@ window.GPTalk = (() => {
     mow: 'Parce qu’il faut couper tout ce qui dépasse… sauf les idées. Elles, on les laisse pousser.',
     san: 'Oui, c’est mon manager, et c’est lui qui a fait les visuels présents ici.',
     listen: 'Sur toutes les plateformes. Et mes vidéos passent au drive-in, au fond à droite. Le coucher de soleil est offert.',
+    dj: '… Ah. Tu l’as vu. Lui c’est DJ Behel, mon DJ. Il me suit partout, il vit dans les buissons, on sait pas trop pourquoi. Mais aux platines, personne ne le touche.',
     bye: 'Allez, à plus. Arrose les fleurs en partant.'
   };
   let asked = {}, typing = 0, open = false;
@@ -1257,6 +1300,11 @@ window.GPTalk = (() => {
   function back() { say('Pas de souci. On rejoue quand tu veux.', () => menu()); }
   function bye() { asked = {}; say(LINES.bye, () => setTimeout(close, 1400)); }
   function answer(k) {
+    if (k === 'dj' && !calm && window.DJPeek) {
+      clearInterval(typing); choices.textContent = ''; root.hidden = true;
+      window.DJPeek(() => { if (!open) return; root.hidden = false; asked.dj = true; say(LINES.dj, () => menu('dj')); });
+      return;
+    }
     if (k === 'mow') {
       if (!calm && window.LaboView && window.LaboView.gpMower) {
         clearInterval(typing); choices.textContent = ''; root.hidden = true;
@@ -1273,7 +1321,7 @@ window.GPTalk = (() => {
     const rec = b >= 5 ? ' Tu as déjà gagné mon jeu.' : b > 0 ? ` Ton record : ${b} manche${b > 1 ? 's' : ''} sur 5.` : '';
     show(LINES.invite + rec + ' Aujourd’hui, tu veux :', [['▶ Jouer avec mes fleurs', () => answer('play'), 'go'], ['Pourquoi t’as une tondeuse ?', () => answer('mow')], ['Discuter avec moi', () => say(LINES.start, () => menu())]]);
   }
-  function close() { if (!open) return; open = false; clearInterval(typing); if (window.LaboView && window.LaboView.gpMowerStop) window.LaboView.gpMowerStop(); if (window.GPGarden) window.GPGarden.stop(); root.hidden = true; document.body.classList.remove('talking'); if (window.LaboView && window.LaboView.unzoom) window.LaboView.unzoom(); }
+  function close() { if (!open) return; open = false; clearInterval(typing); if (window.DJPeek) window.DJPeek.stop(); if (window.LaboView && window.LaboView.gpMowerStop) window.LaboView.gpMowerStop(); if (window.GPGarden) window.GPGarden.stop(); root.hidden = true; document.body.classList.remove('talking'); if (window.LaboView && window.LaboView.unzoom) window.LaboView.unzoom(); }
   $('talkClose').addEventListener('click', close);
   root.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
   return { start, invite, close, show, text: textNow, back, bye, isOpen: () => open };
@@ -3729,9 +3777,49 @@ window.LeilaTalk = (() => {
     gpBubble.position.y = SGH + 0.12 + Math.sin(t * 2.4) * 0.04;
     gardenLife(t, dt); mwLife(t, dtReal);
   }
+
+  // ----- DJ Behel : il vit dans un buisson, au fond du jardin -----
+  const djG = new THREE.Group(); djG.position.set(GD.x - 3.5, 0, GD.z - 3.3); field.add(djG);
+  { const cam = W_GP.views.jardin.pos; djG.rotation.y = Math.atan2(cam.x - djG.position.x, cam.z - djG.position.z); }
+  const djBush = new THREE.Group(); djG.add(djBush);
+  { const leafA = M({ color: 0x2e5a22, roughness: 0.95 }), leafB = M({ color: 0x3b7030, roughness: 0.95 }), leafC = M({ color: 0x23481b, roughness: 0.95 });
+    [[0, 0.55, 0.2, 0.62, leafA], [-0.5, 0.42, 0.25, 0.48, leafB], [0.52, 0.44, 0.22, 0.5, leafB], [-0.22, 0.85, 0.12, 0.42, leafC], [0.28, 0.88, 0.14, 0.4, leafA], [0, 0.32, 0.42, 0.45, leafC], [-0.75, 0.28, 0.1, 0.34, leafA], [0.8, 0.3, 0.12, 0.34, leafA]]
+      .forEach(([x, y, z, r, m]) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m); b.position.set(x, y, z); b.scale.set(1.1, 0.9, 1); b.castShadow = true; djBush.add(b); }); }
+  const DJ_H = 1.05, DJ_W = DJ_H * 267 / 360;
+  const djGuy = new THREE.Mesh(new THREE.PlaneGeometry(DJ_W, DJ_H), new THREE.MeshBasicMaterial({ map: imgTexture('assets/garcon-printemps/dj.webp'), transparent: true, alphaTest: 0.35, color: new THREE.Color(0.78, 0.8, 0.76) }));
+  const DJ_HIDE = 0.4, DJ_PEEK = 0.96, DJ_RISE = 1.42;
+  djGuy.position.set(0.05, DJ_HIDE, -0.55); djGuy.visible = false; djG.add(djGuy);
+  const djSay = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(256, 110, (c, w, h) => { c.fillStyle = '#f6f1e7'; c.strokeStyle = '#1b1410'; c.lineWidth = 6; c.lineJoin = 'round'; c.beginPath(); c.moveTo(w / 2 - 18, h - 32); c.lineTo(w / 2, h - 5); c.lineTo(w / 2 + 18, h - 32); c.fill(); c.stroke(); c.beginPath(); c.roundRect(6, 6, w - 12, h - 36, 26); c.fill(); c.stroke(); c.fillStyle = '#1b1410'; c.textAlign = 'center'; c.font = 'italic 400 46px "Instrument Serif", Georgia, serif'; c.fillText('Salut…', w / 2, 62); }, { text: true }), transparent: true, depthTest: false }));
+  djSay.scale.set(0.62, 0.27, 1); djSay.visible = false; djG.add(djSay);
+  // le cadre invisible sur lequel la caméra vient se poser (même mécanique que pour zoomer sur un visuel)
+  const djFrame = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.75), new THREE.MeshBasicMaterial({ visible: false })); djFrame.position.set(0, 1.0, 1.0); djFrame.userData.talk = true; djG.add(djFrame);
+  let djOn = false, djStage = 'stop', djY = DJ_HIDE, djT = 0, djRustle = 0;
+  function gpDJ(k) {
+    djStage = k;
+    if (k === 'focus') { djOn = true; djGuy.visible = true; djY = DJ_HIDE; djSay.visible = false; frameFocus = djFrame; frameLast = djFrame; glideFrom = null; document.body.classList.add('zoomed'); }
+    if (k === 'rustle') djRustle = 0.45;
+    if (k === 'rustle2') { djStage = 'rustle'; djRustle = 1.15; }
+    if (k === 'talk') djSay.visible = true;
+    if (k === 'duck') { djSay.visible = false; djRustle = 0.6; }
+    if (k === 'back') { if (frameFocus === djFrame) { frameFocus = null; document.body.classList.remove('zoomed'); } }
+    if (k === 'stop') { djOn = false; djGuy.visible = false; djSay.visible = false; djY = DJ_HIDE; djRustle = 0; djBush.rotation.set(0, 0, 0); djBush.scale.set(1, 1, 1); if (frameFocus === djFrame) { frameFocus = null; document.body.classList.remove('zoomed'); } }
+    requestRender();
+  }
+  function djLife(t, dt) {
+    if (!djOn) return;
+    djT += dt;
+    const goal = djStage === 'peek' ? DJ_PEEK : djStage === 'rise' || djStage === 'talk' ? DJ_RISE : DJ_HIDE;
+    const speed = djStage === 'duck' || djStage === 'back' ? 14 : djStage === 'peek' ? 0.9 : 1.3;   // il monte très lentement, il redescend d'un coup
+    djY += (goal - djY) * Math.min(1, dt * speed);
+    djGuy.position.y = djY;
+    djGuy.rotation.z = djStage === 'peek' ? -0.06 : djStage === 'rise' || djStage === 'talk' ? 0.05 + Math.sin(djT * 0.9) * 0.02 : 0;
+    djSay.position.set(0.05, djY + DJ_H / 2 + 0.11, -0.3);
+    if (djRustle > 0) { djRustle = Math.max(0, djRustle - dt * (djStage === 'rustle' ? 0.6 : 1.4)); const w = Math.sin(djT * 38) * 0.05 * djRustle; djBush.rotation.z = w; djBush.scale.y = 1 + Math.abs(w) * 0.6; }
+    else { djBush.rotation.z *= 0.8; }
+  }
   {
     const life0 = W_GP.life;
-    W_GP.life = function (t, dt) { life0.call(this, t, dt); gpCinemaLife(t, dt); };
+    W_GP.life = function (t, dt) { life0.call(this, t, dt); gpCinemaLife(t, dt); djLife(t, dtReal); };
   }
 
   // ===== Leila : la house partyRoom anglaise =====
@@ -5175,7 +5263,7 @@ window.LeilaTalk = (() => {
   window.LaboView.zoom = z => { if (z != null) setZoom(z); return { goal: zoomGoal, cur: zoomCur, fov: camera.fov }; };
   window.LaboView.renderStats = () => ({ programs: renderer.info.programs.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, pr: PR, samples: rtScene.samples, warmed: texDone.size });
   window.LaboView.lockShake = () => { exShake = 1; requestRender(); };
-  window.LaboView.gpMower = gpMower; window.LaboView.gpMowerStop = gpMowerStop;
+  window.LaboView.gpMower = gpMower; window.LaboView.gpMowerStop = gpMowerStop; window.LaboView.gpDJ = gpDJ;
   window.LaboView.toggleDark = on => setDark(on === undefined ? !darkGoal : on);
   window.LaboView.darkState = () => ({ dark, darkGoal, found: foundCount, total: secrets.length, secrets: secrets.map(x => [x.id, x.found]) });
   const cinemaWorld = () => (activeWorld && activeWorld.video ? activeWorld : W_LE);
@@ -5317,7 +5405,7 @@ window.LeilaTalk = (() => {
     renderer.shadowMap.needsUpdate = !(activeWorld && worldT >= 1) && (frameN % shadowEvery === 0 || !!activeEvent);
     renderAll();
     if (firstFrame) { firstFrame = false; last = performance.now(); if (!introEnded) endIntro(); if (preN <= 0) window.__laboReady = true; if (introT >= 2) { preN = 0; const bm = document.getElementById('bootMsg'); if (bm) bm.remove(); } }
-    const settling = darkGoal === 1 || dark > 0 || introT < 1 || anyBusy() || worldBusy() || focusT !== focusGoal || vfBite >= 0 || glideT < 1 || spots.some(s => Math.abs(s.hover - (hovered === s || focusSpot === s || selectedSpot === s ? 1 : 0)) > 0.01);
+    const settling = darkGoal === 1 || dark > 0 || introT < 1 || djOn || anyBusy() || worldBusy() || focusT !== focusGoal || vfBite >= 0 || glideT < 1 || spots.some(s => Math.abs(s.hover - (hovered === s || focusSpot === s || selectedSpot === s ? 1 : 0)) > 0.01);
     if (!raf && (running || dragging || settling || zoomCur !== zoomGoal || mwOn || exShake > 0 || (exFall >= 0 && exLock.visible) || fwActive || Math.abs(dragYaw - curYaw) > 1e-3 || Math.abs(hoverX - curHX) > 1e-3)) raf = requestAnimationFrame(frame);
   }
   function requestRender() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
