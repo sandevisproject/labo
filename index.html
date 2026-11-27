@@ -778,6 +778,7 @@ window.LaboEggs = (() => {
 })();
 const eggFind = (id, silent) => window.LaboEggs && window.LaboEggs.find(id, silent);
 window.LaboPanel = (() => {
+  const hasProject = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(PROJECTS, id);   // seuls les vrais mondes, jamais « constructor » ou « __proto__ »
   const PROJECTS = {
     'garcon-printemps': {
       eyebrow: 'Artiste', title: 'Garçon Printemps', sub: 'Réalisations graphiques', world: true,
@@ -883,7 +884,7 @@ window.LaboPanel = (() => {
     setTimeout(() => $('wBack').focus({ preventScroll: true }), 60);
   }
   function open(id, opts) {
-    const p = PROJECTS[id]; if (!p) return;
+    if (!hasProject(id)) return; const p = PROJECTS[id];
     if (id === 'toit' && window.LaboEggs && !window.LaboEggs.unlocked()) {
       if (location.hash === '#toit') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
       if (!(opts && opts.instant)) window.LaboEggs.refuse();
@@ -929,7 +930,7 @@ window.LaboPanel = (() => {
   addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!lb.hidden) closeLightbox(); else if (window.LaboView && window.LaboView.unzoom && window.LaboView.unzoom()) return; else close(); });
   addEventListener('hashchange', () => {
     const id = location.hash.slice(1);
-    if (PROJECTS[id]) { if (id !== current) open(id); } else if (current) close();
+    if (hasProject(id)) { if (id !== current) open(id); } else if (current) close();
   });
   const CAROUSEL = [['garcon-printemps', 'Artiste', 'Garçon Printemps'], ['leila', 'Artiste', 'Leila'], ['setup', 'Brian', 'Mon bureau'], ['toit', 'Dehors', 'Cadenas · 0/9']];
   let ci = 1;
@@ -944,7 +945,7 @@ window.LaboPanel = (() => {
   if (window.LaboEggs) { window.LaboEggs.onChange(lockUi); lockUi(); }
   const start = location.hash.slice(1);
   // lien direct (#setup, #leila…) : on attend que la 3D soit prête avant d'ouvrir, sinon on tomberait sur la fiche texte
-  if (PROJECTS[start]) { let tries = 0; const go = () => { if (window.LaboWorld || tries++ > 60 || !window.WebGLRenderingContext) open(start, { instant: true }); else setTimeout(go, 100); }; setTimeout(go, 0); }
+  if (hasProject(start)) { let tries = 0; const go = () => { if (window.LaboWorld || tries++ > 60 || !window.WebGLRenderingContext) open(start, { instant: true }); else setTimeout(go, 100); }; setTimeout(go, 0); }
   function setNav(items, hint) {
     const nav = $('wNav'); nav.textContent = '';
     if (!items) { nav.hidden = true; return; }
@@ -1294,7 +1295,7 @@ window.LeilaTalk = (() => {
   return { invite, start, close, isOpen: () => open };
 })();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous"></script>
 <script>
 (() => {
   const canvas = document.getElementById('scene');
