@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dark School Musical Tour — Garçon Printemps</title>
+  <meta name="description" content="Tu étais au concert de Garçon Printemps ? Récupère ton diplôme de mocheté et la photo du concert.">
+  <meta name="theme-color" content="#141c18">
+  <link rel="icon" href="assets/visage.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,700;0,900;1,400;1,900&family=Bagel+Fat+One&family=Caveat:wght@400;700&family=Schoolbell&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <button class="back" id="back" type="button" hidden>← Retour</button>
+  <div class="brand"><img src="assets/visage.webp" alt=""><span>Académie<br><b>Garçon Printemps</b></span></div>
+  <ol class="progress" id="progress" aria-label="Étapes">
+    <li></li><li></li><li></li><li></li><li></li>
+  </ol>
+</header>
+
+<main class="board">
+
+  <!-- 1. BIENVENUE ================================= -->
+  <section class="screen" data-step="1" id="s-accueil">
+    <div class="accueil">
+      <div class="accueil-text">
+        <p class="chalk lecon">Bienvenue dans le</p>
+        <h1 class="bubble">Dark<br>School<br><span class="musical">Musical</span><br>Tour</h1>
+        <p class="chalk intro">Tu étais au concert de Garçon Printemps&nbsp;? Ton <u>diplôme</u> et la <u>photo du concert</u> t'attendent au secrétariat.</p>
+        <button class="btn btn-red big" data-next>Entrer en classe →</button>
+      </div>
+      <div class="prof">
+        <img src="assets/cutout.webp" alt="Garçon Printemps devant le tableau">
+        <div class="sticker">Le prof<br><small>(il est sévère)</small></div>
+      </div>
+    </div>
+    <p class="chalk doodle d1">Garçon + Printemps = ♥</p>
+    <svg class="doodle d4" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 8 61 38 93 38 67 57 77 89 50 70 23 89 33 57 7 38 39 38Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+  </section>
+
+  <!-- 2. DATE ======================================= -->
+  <section class="screen" data-step="2" id="s-date" hidden>
+    <div class="wrap">
+      <p class="step">Appel du matin</p>
+      <h2 class="title">Choisis ta date de concert</h2>
+      <p class="lead">Lève la main quand on dit ta ville.</p>
+      <ol id="concerts" class="timetable"></ol>
+    </div>
+  </section>
+
+  <!-- 3. CONSEIL DE CLASSE ========================== -->
+  <section class="screen" data-step="3" id="s-bulletin" hidden>
+    <div class="wrap narrow">
+      <p class="step">Conseil de classe</p>
+      <h2 class="title">Bon… on doit parler.</h2>
+      <div class="bulletin" id="bulletin">
+        <div class="bulletin-head">
+          <span>BULLETIN — DARK SCHOOL MUSICAL TOUR</span>
+          <span id="bulletin-classe"></span>
+        </div>
+        <table>
+          <thead><tr><th>Matière</th><th>Note</th><th>Appréciation</th></tr></thead>
+          <tbody id="bulletin-lignes"></tbody>
+        </table>
+        <p class="avis"><b>Avis du conseil :</b> tu as été un·e <u>très mauvais·e élève</u>.</p>
+        <div class="tampon-anim" id="tampon">ADMIS·E<br><small>QUAND MÊME</small></div>
+      </div>
+      <p class="chalk mais" id="mais">…mais bon. Tiens, ton diplôme.</p>
+      <button class="btn btn-red big" data-next id="prendre">Prendre mon diplôme 🎓</button>
+    </div>
+  </section>
+
+  <!-- 4. REMPLIR ===================================== -->
+  <section class="screen" data-step="4" id="s-remplir" hidden>
+    <div class="wrap">
+      <p class="step">Le secrétariat est fermé</p>
+      <h2 class="title">Remplis ton diplôme toi-même</h2>
+      <div class="remplir">
+        <div class="diplome-frame"><canvas id="apercu"></canvas></div>
+        <form id="form" class="fiche" autocomplete="off">
+          <label class="field">
+            <span>Ton nom (celui qui sera sur le diplôme)</span>
+            <input id="nom" maxlength="40" placeholder="Prénom Nom" required>
+          </label>
+          <fieldset class="accord">
+            <legend>Écrire&nbsp;:</legend>
+            <label><input type="radio" name="accord" value="m"> présent</label>
+            <label><input type="radio" name="accord" value="f"> présente</label>
+            <label><input type="radio" name="accord" value="x" checked> présent(e)</label>
+          </fieldset>
+          <div class="field">
+            <span>Signature du titulaire <i>(avec le doigt)</i></span>
+            <canvas id="pad" width="600" height="180" aria-label="Zone de signature"></canvas>
+            <button type="button" class="link" id="pad-clear">Effacer (Typex)</button>
+          </div>
+          <button class="btn btn-red big" type="submit">C'est bon, je valide ✍︎</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. RÉCUPÉRER =================================== -->
+  <section class="screen" data-step="5" id="s-fin" hidden>
+    <div class="wrap">
+      <p class="step">Fin des cours</p>
+      <h2 class="title">Récupère tes affaires</h2>
+
+      <div class="fin">
+        <div class="fin-bloc">
+          <h3 class="chalk">Ton diplôme</h3>
+          <div class="diplome-frame"><canvas id="diplome"></canvas></div>
+          <div class="actions">
+            <button class="btn btn-red" id="dl">Télécharger le diplôme</button>
+            <button class="btn btn-chalk" id="share" hidden>Partager</button>
+          </div>
+        </div>
+
+        <div class="fin-bloc">
+          <h3 class="chalk">La photo de ton concert <small>par <span class="photographe"></span></small></h3>
+          <div id="galerie" class="galerie"></div>
+        </div>
+      </div>
+
+      <p class="chalk bye">Bonnes vacances. Et révise l'album.</p>
+      <button class="link light" id="recommencer">↺ J'étais aussi à une autre date</button>
+    </div>
+  </section>
+
+</main>
+
+<script src="config.js"></script>
+<script src="diplome.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
