@@ -14,6 +14,8 @@
 .dip canvas{display:block;width:100%;height:100%}
 .dip .zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;justify-content:center;width:28px;height:28px;background:rgba(14,16,24,.78);color:#F6F1E4}
 .dip .zoom svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.thumbs{flex:none;display:flex;gap:4px;width:132px;transition:opacity .25s ease}
+.thumb.half{width:64px}
 .thumb{flex:none;background:#1B1E28;width:132px;height:88px;object-fit:cover;box-shadow:0 0 0 1.5px #C39A3E,0 8px 20px rgba(0,0,0,.4);transition:opacity .25s ease}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0;border:0;background:transparent;color:#F6F1E4;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;text-align:left;cursor:pointer}
 .sw .track{position:relative;flex:none;width:40px;height:22px;border-radius:11px;background:rgba(246,241,228,.3);transition:background .2s ease}
@@ -48,7 +50,7 @@
         <span class="zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></span>
       </button>
       <div class="in d2" style="margin-top:18px;display:flex;gap:14px;align-items:stretch">
-        <img class="thumb" id="thumb" alt="">
+        <div class="thumbs"><img class="thumb" id="thumb" alt=""><img class="thumb half" id="thumb2" alt="" style="display:none"></div>
         <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0">
           <span class="label">LA PHOTO DE CLASSE</span>
           <button type="button" class="sw" role="switch" aria-checked="true" id="toggle">Sur le diplôme
@@ -80,12 +82,15 @@
   if (!d.concert || !d.prenom || !d.nom) { location.replace(d.concert ? 'nom.html' : 'date.html'); return; }
   var $ = function (id) { return document.getElementById(id); };
   var D = { prenom: d.prenom, nom: d.nom, sig: d.sig || '', concert: d.concert };
-  var cc = D.concert, photoOn = true, base = null, sigImg = null, photo = null, logo = null, raf = 0;
+  // on relit la date dans data.js : les photos ajoutées après coup sont prises en compte
+  GP.concerts().forEach(function (c) { if (c.iso === D.concert.iso) D.concert = c; });
+  var cc = D.concert, photoOn = true, base = null, sigImg = null, photos = [], logo = null, raf = 0;
   var quand = Number(cc.jour) + ' ' + cc.moisLong + ' ' + cc.an;
   var dip = $('dip');
 
-  // photo prise par l'artiste à la fin de chaque concert (une par date), sinon l'image d'exemple
-  var photoUrl = cc.photo || window.GP_PHOTO_DEFAUT;
+  // photos prises par l'artiste à la fin du concert (une ou deux par date), sinon l'image d'exemple
+  var photoUrls = (cc.photos && cc.photos.length) ? cc.photos.slice(0, 2) : [window.GP_PHOTO_DEFAUT];
+  var photo = null;
 
   function num() {
     var s = (D.prenom + D.nom).toUpperCase(), h = 7;
@@ -94,11 +99,13 @@
   }
   $('numero').textContent = 'N° ' + num();
   $('thumb').alt = 'Garçon Printemps et le public à la fin du concert de ' + cc.ville;
-  $('thumb').src = photoUrl;
+  $('thumb').src = photoUrls[0];
+  if (photoUrls[1]) { $('dlPhoto').lastChild.textContent = 'Télécharger les photos'; }
+  if (photoUrls[1]) { $('thumb2').src = photoUrls[1]; $('thumb2').style.display = ''; $('thumb').classList.add('half'); $('thumb2').alt = $('thumb').alt; }
 
   function load(src, cb) { var i = new Image(); i.onload = function () { cb(i); paint(); }; i.src = src; }
   load('assets/diplome-base.jpg', function (i) { base = i; });
-  load(photoUrl, function (i) { photo = i; });
+  photoUrls.forEach(function (u, k) { load(u, function (i) { photos[k] = i; if (k === 0) photo = i; }); });
   load('assets/logo-blanc.svg', function (i) { logo = i; });
   if (D.sig) load(D.sig, function (i) { sigImg = i; });
   if (document.fonts) {
@@ -142,19 +149,25 @@
       g.fillStyle = '#1B2340'; g.font = '40px "Mrs Saint Delafield", cursive'; g.textAlign = 'center';
       g.fillText(D.prenom.trim() + ' ' + D.nom.trim().charAt(0) + '.', 561, 688);
     }
-    // photo de classe : l'artiste et la foule à la fin du concert, cadre doré + légende
-    var P = [60, 262, 200, 133];
+    // photos de classe, à la place du « Pour expédition conforme » : l'artiste et la foule à la fin du concert
+    // (le bloc couvre ce texte et sa ligne pointillée ; photo masquée = diplôme d'origine)
     if (photoOn) {
-      if (photo) {
-        var sc = Math.max(P[2] / photo.width, P[3] / photo.height);
-        g.save(); g.beginPath(); g.rect(P[0], P[1], P[2], P[3]); g.clip();
-        g.drawImage(photo, P[0] + (P[2] - photo.width * sc) / 2, P[1] + (P[3] - photo.height * sc) / 2, photo.width * sc, photo.height * sc);
-        g.restore();
+      var BX = 82, BY = 506, BW = 326, BH = 120, gap = 12, n = photos.length > 1 ? 2 : 1;
+      var fw = n === 2 ? (BW - gap) / 2 : BW;
+      g.fillStyle = '#fbf8ee'; g.fillRect(BX - 7, BY - 7, BW + 14, BH + 14);
+      for (var pi = 0; pi < n; pi++) {
+        var P = [BX + pi * (fw + gap), BY, fw, BH], im = photos[pi];
+        if (im) {
+          var sc = Math.max(P[2] / im.width, P[3] / im.height);
+          g.save(); g.beginPath(); g.rect(P[0], P[1], P[2], P[3]); g.clip();
+          g.drawImage(im, P[0] + (P[2] - im.width * sc) / 2, P[1] + (P[3] - im.height * sc) * 0.4, im.width * sc, im.height * sc);
+          g.restore();
+        }
+        g.strokeStyle = '#C39A3E'; g.lineWidth = 1.6; g.strokeRect(P[0] - 0.8, P[1] - 0.8, P[2] + 1.6, P[3] + 1.6);
+        g.lineWidth = 0.8; g.strokeRect(P[0] - 4.5, P[1] - 4.5, P[2] + 9, P[3] + 9);
       }
-      g.strokeStyle = '#C39A3E'; g.lineWidth = 1.6; g.strokeRect(P[0] - 0.8, P[1] - 0.8, P[2] + 1.6, P[3] + 1.6);
-      g.lineWidth = 0.8; g.strokeRect(P[0] - 5, P[1] - 5, P[2] + 10, P[3] + 10);
       g.fillStyle = '#8a6a22'; g.font = 'italic 12px Tinos, "Times New Roman", serif'; g.textAlign = 'center';
-      g.fillText('Photo de classe, ' + cc.ville + ', ' + quand, P[0] + P[2] / 2, P[1] + P[3] + 22);
+      g.fillText('Photo de classe, ' + cc.ville + ', ' + quand, BX + BW / 2, BY + BH + 22);
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -205,10 +218,13 @@
       navigator.share({ files: [file], title: 'Garçon Printemps' }).then(saved).catch(function () {});
       return;
     }
+    downloadBlob(blob, name);
+    saved();
+  }
+  function downloadBlob(blob, name) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-    saved();
   }
   function download(story) {
     if (!base) return;
@@ -219,16 +235,32 @@
   $('dl').addEventListener('click', function () { download(false); });
   $('dlStory').addEventListener('click', function () { download(true); });
   $('dlPhoto').addEventListener('click', function () {
-    if (!photo) return;
-    var c = document.createElement('canvas'); c.width = photo.naturalWidth; c.height = photo.naturalHeight;
-    c.getContext('2d').drawImage(photo, 0, 0);
-    c.toBlob(function (b) { saveBlob(b, 'photo-de-classe-garcon-printemps-' + slug(cc.ville) + '.jpg'); }, 'image/jpeg', 0.95);
+    var list = photos.filter(Boolean); if (!list.length) return;
+    var blobs = [], done = 0;
+    list.forEach(function (im, k) {
+      var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      c.getContext('2d').drawImage(im, 0, 0);
+      c.toBlob(function (b) {
+        blobs[k] = b;
+        if (++done < list.length) return;
+        var base = 'photo-de-classe-garcon-printemps-' + slug(cc.ville);
+        if (blobs.length === 1) return saveBlob(blobs[0], base + '.jpg');
+        var files = typeof File === 'function' ? blobs.map(function (bb, j) { return new File([bb], base + '-' + (j + 1) + '.jpg', { type: 'image/jpeg' }); }) : null;
+        if (files && navigator.canShare && navigator.canShare({ files: files })) {
+          navigator.share({ files: files, title: 'Garçon Printemps' }).then(saved).catch(function () {});
+          return;
+        }
+        blobs.forEach(function (bb, j) { setTimeout(function () { downloadBlob(bb, base + '-' + (j + 1) + '.jpg'); }, j * 400); });
+        saved();
+      }, 'image/jpeg', 0.95);
+    });
   });
 
   function updatePhoto() {
     $('toggle').setAttribute('aria-checked', photoOn ? 'true' : 'false');
-    $('thumb').style.opacity = photoOn ? 1 : 0.45;
-    $('photoText').textContent = 'Prise depuis la scène à la fin du concert de ' + cc.ville + '. T’es quelque part dans la foule.' + (photoOn ? '' : ' Elle n’apparaît pas sur ton diplôme.');
+    document.querySelector('.thumbs').style.opacity = photoOn ? 1 : 0.45;
+    var two = photoUrls.length > 1;
+    $('photoText').textContent = (two ? 'Prises' : 'Prise') + ' depuis la scène à la fin du concert de ' + cc.ville + '. T’es quelque part dans la foule.' + (photoOn ? '' : (two ? ' Elles n’apparaissent pas' : ' Elle n’apparaît pas') + ' sur ton diplôme.');
     dip.setAttribute('aria-label', 'Ton diplôme Garçon Printemps au nom de ' + D.prenom + ' ' + D.nom + ', concert de ' + cc.ville + ' le ' + quand + (photoOn ? ', avec la photo de fin de concert' : ''));
     $('big').alt = dip.getAttribute('aria-label');
   }

@@ -2,6 +2,7 @@
 // Pour ajouter une date : une ligne [date AAAA-MM-JJ, ville, salle, précision].
 // Pour la photo de classe d'un concert : déposer le fichier dans assets/photos/
 // et mettre son nom en 5e colonne, par exemple 'rennes-2026-12-05.jpg'.
+// Deux photos pour une date : les séparer par |, elles s'affichent côte à côte sur le diplôme.
 // Une date dans le futur reste grisée (« Bientôt ») jusqu'au jour du concert.
 window.GP_DATES = [
   ['2026-09-04', 'Dijon', 'Lalalib', 'Concert de rentrée', ''],
@@ -11,7 +12,7 @@ window.GP_DATES = [
   ['2026-11-18', 'Paris', 'Salle Pleyel', '1re partie de Folie’s', ''],
   ['2026-11-19', 'Lyon', 'Le Marché Gare', '1re partie de Myra', ''],
   ['2026-12-03', 'Paris', 'Moins c’est plus', 'Concert acoustique', ''],
-  ['2026-12-05', 'Rennes', 'La Place', 'Bars en Trans', ''],
+  ['2026-12-05', 'Rennes', 'La Place', 'Bars en Trans', 'rennes-2026-12-05-1.jpg|rennes-2026-12-05-2.jpg'],
   ['2027-01-07', 'Clichy-sous-Bois', 'Ateliers Médicis', '', ''],
   ['2027-01-21', 'Nantes', 'Le Ferrailleur', '1re partie de Myra', ''],
   ['2027-01-22', 'Lille', 'Le Splendid', '1re partie de Myra', ''],
@@ -31,7 +32,7 @@ window.GP = {
     var M = this.MOIS, t = this.today();
     return window.GP_DATES.map(function (r) {
       var a = r[0].split('-');
-      return { iso: r[0], jour: a[2], mois: M[a[1]][0], moisLong: M[a[1]][1], an: a[0], ville: r[1], lieu: r[2], salle: r[2] + (r[3] ? ' · ' + r[3] : ''), photo: r[4] ? 'assets/photos/' + r[4] : '', soon: r[0] > t };
+      return { iso: r[0], jour: a[2], mois: M[a[1]][0], moisLong: M[a[1]][1], an: a[0], ville: r[1], lieu: r[2], salle: r[2] + (r[3] ? ' · ' + r[3] : ''), photos: r[4] ? r[4].split('|').map(function (f) { return 'assets/photos/' + f.trim(); }) : [], soon: r[0] > t };
     });
   },
   load: function () { try { return JSON.parse(sessionStorage.getItem('gpDiplome') || '{}') || {}; } catch (e) { return {}; } },
