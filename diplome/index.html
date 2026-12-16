@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/logo-blanc.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=12161745">
+<link rel="stylesheet" href="assets/app.css?v=12161929">
 <style>
 .stage{background:linear-gradient(180deg,#3F6AB0 0%,#8FA6D4 40%,#D9A7B8 62%,#F6A866 72%,#3A3F2E 74%,#2B2E26 100%)}
 html,body{overflow:hidden;overscroll-behavior:none}
@@ -24,6 +24,20 @@ canvas.c3d{position:absolute;inset:0;display:block;width:100%;height:100%;touch-
 #go{transition:opacity .4s ease}
 #cerUi{opacity:0;transition:opacity 1s ease;display:none}
 #cerUi p{margin:0;text-align:center;font-size:13px;line-height:18px;font-weight:600;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+/* discours du proviseur, à l'arrivée dans l'allée */
+#speech{position:absolute;left:22px;right:22px;top:calc(max(16px,env(safe-area-inset-top)) + 64px);display:none;flex-direction:column;gap:10px;pointer-events:none}
+#speech::before{content:"";position:absolute;left:-22px;right:-22px;top:-90px;height:330px;background:linear-gradient(180deg,rgba(14,16,24,.55),rgba(14,16,24,.25) 60%,rgba(14,16,24,0));z-index:-1;opacity:0;transition:opacity .8s ease}
+#speech.on::before{opacity:1}
+#speech .l1{margin:0;font-size:15px;line-height:22px;font-weight:600;color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.6);min-height:22px}
+#speech .l1 .ch{opacity:0;transition:opacity .08s linear}
+#speech .l1 .ch.on{opacity:1}
+#speech .l1 .caret{display:inline-block;width:8px;height:16px;margin-left:2px;vertical-align:-2px;background:#F2A900;animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#speech .l2{margin:0;font-family:Archivo,sans-serif;font-stretch:62%;font-weight:900;font-size:50px;line-height:46px;text-transform:uppercase;color:#F2A900;text-shadow:0 3px 22px rgba(0,0,0,.45)}
+#speech .w{display:inline-block;opacity:0;transform:translateY(18px) scale(.96);transition:opacity .35s ease,transform .5s cubic-bezier(.2,.9,.25,1.2)}
+#speech .w.on{opacity:1;transform:none}
+#speech .w.big{color:#fff}
+@media (prefers-reduced-motion:reduce){#speech .l1 .ch,#speech .w{transition:none}}
 #cerLogo{position:absolute;left:0;right:0;top:max(16px,env(safe-area-inset-top));display:none;justify-content:center}
 #flash{position:absolute;inset:0;pointer-events:none;background:#FFF6EA;opacity:0;transition:opacity .9s ease}
 </style>
@@ -38,6 +52,10 @@ canvas.c3d{position:absolute;inset:0;display:block;width:100%;height:100%;touch-
     <span>TOURNÉE 2026–2027</span>
   </div>
   <div id="cerLogo"><img class="logo-s" src="assets/logo-blanc.svg" alt="Garçon Printemps"></div>
+  <div id="speech" aria-live="polite">
+    <p class="l1" id="l1"></p>
+    <p class="l2" id="l2"></p>
+  </div>
   <div class="bottom">
     <button type="button" class="cta" id="go">Récupère ton diplôme
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -49,8 +67,8 @@ canvas.c3d{position:absolute;inset:0;display:block;width:100%;height:100%;touch-
   </div>
   <div id="flash" aria-hidden="true"></div>
 </main>
-<script src="assets/three.min.js?v=12161745"></script>
-<script src="assets/reve3d.js?v=12161745"></script>
+<script src="assets/three.min.js?v=12161929"></script>
+<script src="assets/reve3d.js?v=12161929"></script>
 <script>
 (function () {
   var stage = document.getElementById('stage'), rue = document.getElementById('rue'), cerC = document.getElementById('cer');
@@ -77,6 +95,42 @@ canvas.c3d{position:absolute;inset:0;display:block;width:100%;height:100%;touch-
     rt = setTimeout(function () { var s = size(), cur = cer || scene; if (cur && cur.resize) cur.resize(s[0], s[1]); }, 150);
   });
 
+  // « Tu as été un mauvais élève, mais… tu mérites tout de même ton diplôme. »
+  var direct = location.hash === '#ceremonie';
+  function speech(instant, done) {
+    var box = document.getElementById('speech'), l1 = document.getElementById('l1'), l2 = document.getElementById('l2');
+    var t1 = 'Tu as été un mauvais élève\u2026', t1b = ' mais', t2 = ['Tu', 'mérites', 'tout', 'de', 'même', 'ton', 'diplôme.'];
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.style.display = 'flex'; box.classList.add('on');
+    l1.innerHTML = ''; l2.innerHTML = '';
+    var chars = [];
+    (t1 + t1b + '\u2026').split('').forEach(function (c) { var sp = document.createElement('span'); sp.className = 'ch'; sp.textContent = c; l1.appendChild(sp); chars.push(sp); });
+    var caret = document.createElement('span'); caret.className = 'caret'; l1.appendChild(caret);
+    var words = t2.map(function (w, i) { var sp = document.createElement('span'); sp.className = 'w' + (i >= 5 ? ' big' : ''); sp.textContent = w; l2.appendChild(sp); l2.appendChild(document.createTextNode(' ')); return sp; });
+    var timers = [];
+    function finish() {
+      timers.forEach(clearTimeout); timers = [];
+      chars.forEach(function (c) { c.classList.add('on'); }); words.forEach(function (w) { w.classList.add('on'); });
+      caret.style.display = 'none';
+      if (done) { var d = done; done = null; d(); }
+    }
+    if (instant || reduce) return finish();
+    // on tape la phrase, on marque une pause avant « mais… », puis la sentence tombe mot par mot
+    var t = 0;
+    chars.forEach(function (c, i) {
+      var ch = c.textContent;
+      if (i === t1.length) t += 900;                 // silence avant « mais »
+      t += ch === '\u2026' ? 420 : ch === ' ' ? 70 : 48;
+      timers.push(setTimeout(function () { c.classList.add('on'); }, t));
+    });
+    t += 750;
+    timers.push(setTimeout(function () { caret.style.display = 'none'; }, t));
+    words.forEach(function (w, i) { t += i === 5 ? 380 : 170; timers.push(setTimeout(function () { w.classList.add('on'); }, t)); });
+    timers.push(setTimeout(finish, t + 700));
+    // toucher l'écran = passer le discours
+    stage.addEventListener('pointerdown', function skip() { stage.removeEventListener('pointerdown', skip); finish(); });
+  }
+
   function startCeremony() {
     if (scene) { scene.stop(); scene = null; }
     phase = 'ceremonie';
@@ -87,7 +141,8 @@ canvas.c3d{position:absolute;inset:0;display:block;width:100%;height:100%;touch-
       try { if (window.GPReve) { var s = size(); cer = window.GPReve.start(cerC, { width: s[0], height: s[1], scene: 'ceremonie' }); } } catch (e) { console.warn('3D indisponible', e); }
       whenSettled(cer, function () {
         fl(0, '1.4s');
-        setTimeout(function () { cerUi.style.opacity = 1; }, cer ? 4000 : 300);
+        if (direct) { speech(true); cerUi.style.opacity = 1; }
+        else setTimeout(function () { speech(false, function () { cerUi.style.opacity = 1; }); }, cer ? 1900 : 300);
       });
     }, 80);
   }
