@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1018">
+<title>Garçon Printemps · Récupère ton diplôme</title>
+<meta name="description" content="T'étais au concert de Garçon Printemps ? Récupère ton diplôme souvenir.">
+<link rel="icon" href="assets/logo-blanc.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.stage{background:linear-gradient(180deg,#3F6AB0 0%,#8FA6D4 40%,#D9A7B8 62%,#F6A866 72%,#3A3F2E 74%,#2B2E26 100%)}
+canvas.c3d{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:pan-y}
+#rue{opacity:0;transition:opacity .8s ease}
+#cer{display:none}
+.vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 60%,rgba(0,0,0,.28) 100%)}
+.hero{position:absolute;left:0;right:0;top:max(54px,calc(env(safe-area-inset-top) + 30px));display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .4s ease}
+.hero img{display:block;width:min(300px,78%);height:auto;filter:drop-shadow(0 4px 14px rgba(40,20,40,.45))}
+.hero span{font-size:11px;font-weight:600;letter-spacing:4px;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.bottom{position:absolute;left:20px;right:20px;bottom:max(34px,calc(env(safe-area-inset-bottom) + 16px));display:flex;flex-direction:column;gap:12px}
+#go{transition:opacity .4s ease}
+#cerUi{opacity:0;transition:opacity 1s ease;display:none}
+#cerUi p{margin:0;text-align:center;font-size:13px;line-height:18px;font-weight:600;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+#cerLogo{position:absolute;left:0;right:0;top:max(16px,env(safe-area-inset-top));display:none;justify-content:center}
+#flash{position:absolute;inset:0;pointer-events:none;background:#FFF6EA;opacity:0;transition:opacity .9s ease}
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <canvas id="rue" class="c3d" role="img" aria-label="Rue de banlieue américaine au coucher du soleil, un school bus jaune Garçon Printemps garé au premier plan"></canvas>
+  <canvas id="cer" class="c3d" role="img" aria-label="Cérémonie de remise des diplômes en plein air devant un lycée en brique, au coucher du soleil"></canvas>
+  <div class="vign" aria-hidden="true"></div>
+  <div class="hero" id="hero">
+    <img src="assets/logo-blanc.svg" alt="Garçon Printemps">
+    <span>TOURNÉE 2026–2027</span>
+  </div>
+  <div id="cerLogo"><img class="logo-s" src="assets/logo-blanc.svg" alt="Garçon Printemps"></div>
+  <div class="bottom">
+    <button type="button" class="cta" id="go">Récupère ton diplôme
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <div id="cerUi" style="flex-direction:column;gap:12px">
+      <p>Ton nom va être appelé.</p>
+      <a class="cta" href="date.html">Monter sur scène
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+  </div>
+  <div id="flash" aria-hidden="true"></div>
+</main>
+<script src="assets/three.min.js"></script>
+<script src="assets/reve3d.js"></script>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), rue = document.getElementById('rue'), cerC = document.getElementById('cer');
+  var hero = document.getElementById('hero'), go = document.getElementById('go'), cerUi = document.getElementById('cerUi');
+  var cerLogo = document.getElementById('cerLogo'), flash = document.getElementById('flash');
+  var scene = null, cer = null, phase = 'rue';
+  function size() { return [stage.clientWidth, stage.clientHeight]; }
+  function fl(o, d) { flash.style.transition = 'opacity ' + d + ' ease'; flash.style.opacity = o; }
+
+  if (location.hash === '#ceremonie') { phase = 'board'; flash.style.transition = 'none'; flash.style.opacity = 1; setTimeout(startCeremony, 30); }
+  else setTimeout(function () {
+    try { if (window.GPReve) { var s = size(); scene = window.GPReve.start(rue, { width: s[0], height: s[1] }); } } catch (e) { console.warn('3D indisponible', e); }
+    setTimeout(function () { if (scene) rue.style.opacity = 1; }, 250);
+  }, 60);
+
+  var rt;
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { var s = size(), cur = cer || scene; if (cur && cur.resize) cur.resize(s[0], s[1]); }, 150);
+  });
+
+  function startCeremony() {
+    if (scene) { scene.stop(); scene = null; }
+    phase = 'ceremonie';
+    rue.style.display = 'none'; cerC.style.display = 'block';
+    hero.style.display = 'none'; go.style.display = 'none';
+    cerLogo.style.display = 'flex'; cerUi.style.display = 'flex';
+    setTimeout(function () {
+      try { if (window.GPReve) { var s = size(); cer = window.GPReve.start(cerC, { width: s[0], height: s[1], scene: 'ceremonie' }); } } catch (e) { console.warn('3D indisponible', e); }
+      setTimeout(function () { fl(0, '1.4s'); }, 200);
+      setTimeout(function () { cerUi.style.opacity = 1; }, cer ? 4200 : 300);
+    }, 80);
+  }
+
+  go.addEventListener('click', function () {
+    if (phase !== 'rue') return;
+    phase = 'board';
+    hero.style.opacity = 0; go.style.opacity = 0; go.style.pointerEvents = 'none';
+    if (scene && scene.board) {
+      // on marche jusqu'au bus, la porte s'ouvre, on monte dans l'allée, puis fondu lumineux
+      scene.board(startCeremony, 5.4);
+      setTimeout(function () { fl(1, '0.8s'); }, 4600);
+    } else {
+      fl(1, '0.6s'); setTimeout(startCeremony, 700);
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1018">
+<title>Garçon Printemps · Ton nom sur le diplôme</title>
+<link rel="icon" href="assets/logo-blanc.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.pill{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0 10px;background:#D6281E;color:#F6F1E4;font-size:11px;font-weight:600;letter-spacing:1.5px;text-decoration:none}
+.pill svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.field{width:100%;height:48px;border:0;border-bottom:1.5px solid rgba(246,241,228,.45);border-radius:0;background:transparent;padding:0 2px;color:#F6F1E4;font-family:Archivo,sans-serif;font-stretch:75%;font-weight:800;font-size:28px;text-transform:uppercase;outline:none;transition:border-color .2s ease}
+.field::placeholder{color:rgba(246,241,228,.28)}
+.field:focus{border-bottom-color:#F2A900}
+.pad{position:relative;width:100%;aspect-ratio:350/150;background:#F6F1E4;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.pad canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.pad .line{position:absolute;left:18px;right:18px;bottom:22.6%;height:1px;background:rgba(20,26,46,.25);pointer-events:none}
+.pad .x{position:absolute;left:18px;bottom:26.6%;font-family:Archivo,sans-serif;font-weight:700;font-size:16px;color:rgba(20,26,46,.35);pointer-events:none}
+.pad .hint{position:absolute;left:0;right:0;top:37%;text-align:center;font-size:12px;color:rgba(20,26,46,.68);pointer-events:none}
+.clear{min-height:32px;padding:0 4px;border:0;background:transparent;color:#F6F1E4;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:1px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.clear:disabled{opacity:.35;cursor:default}
+</style>
+</head>
+<body>
+<main class="stage">
+  <img class="bg" src="assets/ceremonie-floue.jpg" alt="" aria-hidden="true">
+  <div class="shade" aria-hidden="true" style="background:linear-gradient(180deg,rgba(14,16,24,.3) 0%,rgba(14,16,24,.55) 14%,rgba(14,16,24,.92) 30%,#0E1018 46%)"></div>
+  <div class="screen">
+    <div class="col">
+      <div class="top">
+        <a class="back" href="date.html" aria-label="Retour au choix du concert"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+        <img class="logo-s" src="assets/logo-blanc.svg" alt="Garçon Printemps">
+        <span class="step">2/3</span>
+      </div>
+      <div class="in" style="margin-top:clamp(16px,4vh,34px);display:flex;flex-direction:column;gap:10px">
+        <a class="pill" href="date.html"><span id="pill"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></a>
+        <h1 class="h1" style="line-height:47px">Ton nom sur le diplôme</h1>
+      </div>
+      <div class="in d1" style="margin-top:26px;display:flex;flex-direction:column;gap:18px">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <label class="label" for="prenom">PRÉNOM</label>
+          <input id="prenom" class="field" type="text" placeholder="Camille" enterkeyhint="next" autocomplete="given-name" autocapitalize="words" spellcheck="false" maxlength="24">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <label class="label" for="nom">NOM</label>
+          <input id="nom" class="field" type="text" placeholder="Durand" enterkeyhint="done" autocomplete="family-name" autocapitalize="words" spellcheck="false" maxlength="28">
+        </div>
+      </div>
+      <div class="in d2" style="margin-top:24px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;justify-content:space-between;min-height:32px">
+          <span class="label" id="sigLabel">TA SIGNATURE</span>
+          <button type="button" class="clear" id="clear" disabled>Effacer</button>
+        </div>
+        <div class="pad">
+          <canvas id="pad" width="700" height="300" tabindex="0" role="img" aria-labelledby="sigLabel" aria-describedby="hint"></canvas>
+          <div class="line" aria-hidden="true"></div>
+          <span class="x" aria-hidden="true">×</span>
+          <span class="hint" id="hint">Signe ici avec ton doigt</span>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="in d3" style="display:flex;flex-direction:column;gap:10px">
+        <p class="note" id="resume"></p>
+        <a class="cta" href="diplome.html" id="next" aria-disabled="true">C'est signé
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="assets/data.js"></script>
+<script>
+(function () {
+  var d = GP.load();
+  if (!d.concert) { location.replace('date.html'); return; }
+  var c = d.concert, signed = false;
+  var $ = function (id) { return document.getElementById(id); };
+  $('pill').textContent = (c.ville + ' · ' + c.jour + ' ' + c.mois + '. ' + c.an).toUpperCase();
+  $('prenom').value = d.prenom || ''; $('nom').value = d.nom || '';
+
+  function update() {
+    var full = ($('prenom').value.trim() + ' ' + $('nom').value.trim()).trim().toUpperCase();
+    var ready = !!($('prenom').value.trim() && $('nom').value.trim() && signed);
+    $('resume').innerHTML = '';
+    if (full) { $('resume').append('Sur ton diplôme : '); var b = document.createElement('b'); b.textContent = full; $('resume').append(b); }
+    else $('resume').textContent = 'Écris ton nom tel qu’il doit apparaître.';
+    $('next').setAttribute('aria-disabled', ready ? 'false' : 'true');
+    $('clear').disabled = !signed;
+    $('hint').style.display = signed ? 'none' : '';
+  }
+  ['prenom', 'nom'].forEach(function (k) {
+    $(k).addEventListener('input', function () { var p = {}; p[k] = $(k).value.trim(); GP.save(p); update(); });
+  });
+  $('prenom').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('nom').focus(); } });
+  $('nom').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('nom').blur(); } });
+
+  // signature au doigt : trait lissé, plus fin quand le doigt va vite
+  var pad = $('pad'), g = pad.getContext('2d'), pts = null, w = 4;
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#141A2E'; g.fillStyle = '#141A2E';
+  function pos(e) { var r = pad.getBoundingClientRect(); return { x: (e.clientX - r.left) * pad.width / r.width, y: (e.clientY - r.top) * pad.height / r.height, t: e.timeStamp }; }
+  pad.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+    var p = pos(e); pts = [p, p]; w = 4.5;
+    g.beginPath(); g.arc(p.x, p.y, 2.2, 0, Math.PI * 2); g.fill();
+  });
+  pad.addEventListener('pointermove', function (e) {
+    if (!pts) return;
+    e.preventDefault();
+    var p = pos(e), a = pts[pts.length - 2], b = pts[pts.length - 1];
+    var v = Math.hypot(p.x - b.x, p.y - b.y) / Math.max(1, p.t - b.t);
+    w = w * 0.7 + Math.max(2.2, Math.min(6, 6.5 - v * 1.6)) * 0.3;
+    g.lineWidth = w; g.beginPath(); g.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2); g.quadraticCurveTo(b.x, b.y, (b.x + p.x) / 2, (b.y + p.y) / 2); g.stroke();
+    pts.push(p); if (pts.length > 3) pts.shift();
+    if (!signed) { signed = true; update(); }
+  });
+  function up() { if (pts && signed) GP.save({ sig: pad.toDataURL('image/png') }); pts = null; }
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (k) { pad.addEventListener(k, up); });
+  $('clear').addEventListener('click', function () { g.clearRect(0, 0, pad.width, pad.height); signed = false; GP.save({ sig: '' }); update(); });
+  // si on revient sur cet écran, on remet la signature déjà faite
+  if (d.sig) { var im = new Image(); im.onload = function () { g.drawImage(im, 0, 0, pad.width, pad.height); signed = true; update(); }; im.src = d.sig; }
+  update();
+})();
+</script>
+</body>
+</html>

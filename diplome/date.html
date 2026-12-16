@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1018">
+<title>Garçon Printemps · T'étais là quel soir ?</title>
+<link rel="icon" href="assets/logo-blanc.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+@keyframes gpFocus{from{filter:blur(2px) brightness(.8);transform:scale(1.02)}to{filter:blur(6px) brightness(.78) saturate(1.1);transform:scale(1.06)}}
+.bg{object-position:50% 50%;animation:gpFocus .9s ease-out both}
+.col{height:100%}
+.list{margin:18px 0 12px;flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;padding-bottom:24px;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 28px),transparent)}
+.list::-webkit-scrollbar{display:none}
+.head{flex:none;padding:16px 0 8px;font-size:10px;font-weight:600;letter-spacing:2px;color:rgba(246,241,228,.55);border-bottom:1px solid rgba(246,241,228,.16)}
+.row{flex:none;position:relative;display:grid;grid-template-columns:66px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:66px;padding:8px 12px 8px 10px;border:0;border-bottom:1px solid rgba(246,241,228,.16);background:transparent;color:#F6F1E4;font-family:'IBM Plex Mono',monospace;text-align:left;cursor:pointer;transition:background .25s ease;animation:gpRise .5s cubic-bezier(.2,.7,.2,1) both}
+.row:disabled{cursor:default;opacity:.42}
+.row[aria-checked="true"]{background:#D6281E}
+.row .d{display:flex;align-items:baseline;gap:5px}
+.row .j{font-family:Archivo,sans-serif;font-stretch:62%;font-weight:900;font-size:40px;line-height:40px;letter-spacing:-.5px}
+.row .m{display:flex;flex-direction:column;font-size:10px;line-height:12px;font-weight:600;letter-spacing:1px}
+.row .m span+span,.row .s{opacity:.6}
+.row[aria-checked="true"] .m span+span,.row[aria-checked="true"] .s{opacity:.95}
+.row .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.row .v{font-family:Archivo,sans-serif;font-stretch:75%;font-weight:800;font-size:21px;line-height:23px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:9px;font-weight:600;letter-spacing:1.5px;padding:4px 6px;border:1px solid rgba(246,241,228,.4)}
+.dot{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;border:1.5px solid rgba(246,241,228,.55)}
+.row[aria-checked="true"] .dot{border-color:#F6F1E4;background:#F6F1E4}
+.dot svg{display:none;width:14px;height:14px;fill:none;stroke:#D6281E;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.row[aria-checked="true"] .dot svg{display:block}
+.foot{flex:none;margin:14px 0 0;font-size:11px;line-height:16px;color:rgba(246,241,228,.55)}
+.foot a{font-weight:600}
+</style>
+</head>
+<body>
+<main class="stage">
+  <img class="bg" src="assets/ceremonie-floue.jpg" alt="" aria-hidden="true">
+  <div class="shade" aria-hidden="true" style="background:linear-gradient(180deg,rgba(14,16,24,.25) 0%,rgba(14,16,24,.05) 12%,rgba(14,16,24,.4) 30%,rgba(14,16,24,.9) 46%,#0E1018 62%)"></div>
+  <div class="screen" style="overflow:hidden">
+    <div class="col">
+      <div class="top">
+        <a class="back" href="index.html#ceremonie" aria-label="Retour à la cérémonie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+        <img class="logo-s" src="assets/logo-blanc.svg" alt="Garçon Printemps">
+        <span class="step">1/3</span>
+      </div>
+      <div style="margin-top:clamp(24px,10vh,96px);display:flex;flex-direction:column;gap:8px;flex:none">
+        <span class="kicker" id="kicker">TOURNÉE 2026–2027</span>
+        <h1 class="h1" style="font-size:54px;line-height:50px;text-shadow:0 2px 18px rgba(0,0,0,.35)">T'étais là quel soir&nbsp;?</h1>
+      </div>
+      <div class="list" id="list" role="radiogroup" aria-label="Concerts de la tournée"></div>
+      <div style="display:flex;flex-direction:column;gap:10px;flex:none">
+        <p class="note" id="resume"></p>
+        <a class="cta" href="nom.html" id="next">C'est ce soir-là
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="assets/data.js"></script>
+<script>
+(function () {
+  var all = GP.concerts();
+  var past = all.filter(function (d) { return !d.soon; }).sort(function (a, b) { return a.iso < b.iso ? 1 : -1; });
+  var soon = all.filter(function (d) { return d.soon; }).sort(function (a, b) { return a.iso < b.iso ? -1 : 1; });
+  var saved = GP.load().concert, picked = 0;
+  if (saved) past.forEach(function (d, i) { if (d.iso === saved.iso) picked = i; });
+  document.getElementById('kicker').textContent = 'TOURNÉE 2026–2027 · ' + all.length + ' DATES';
+  var list = document.getElementById('list'), n = 0, rows = [];
+  function esc(t) { var e = document.createElement('span'); e.textContent = t; return e.innerHTML; }
+  function head(t) { var h = document.createElement('span'); h.className = 'head'; h.textContent = t; list.appendChild(h); }
+  function row(d, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'row'; b.setAttribute('role', 'radio');
+    b.style.animationDelay = (0.12 + Math.min(n++, 8) * 0.05).toFixed(2) + 's';
+    b.setAttribute('aria-label', d.jour + ' ' + d.moisLong + ' ' + d.an + ', ' + d.ville + ', ' + d.salle + (d.soon ? ', bientôt' : ''));
+    b.innerHTML = '<span class="d"><span class="j">' + d.jour + '</span><span class="m"><span>' + d.mois + '</span><span>' + d.an + '</span></span></span>' +
+      '<span class="t"><span class="v">' + esc(d.ville) + '</span><span class="s">' + esc(d.salle) + '</span></span>' +
+      (d.soon ? '<span class="tag" aria-hidden="true">BIENTÔT</span>' : '<span class="dot" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>');
+    if (d.soon) { b.disabled = true; b.setAttribute('aria-checked', 'false'); }
+    else { b.addEventListener('click', function () { picked = i; update(); }); rows.push(b); }
+    list.appendChild(b);
+  }
+  if (past.length) { head('DÉJÀ JOUÉ'); past.forEach(row); }
+  if (soon.length) { head('À VENIR'); soon.forEach(row); }
+  var f = document.createElement('p'); f.className = 'foot';
+  f.innerHTML = 'Les dates à venir s’ouvrent le soir du concert.' + (window.GP_CONTACT ? ' Ta date n’y est pas&nbsp;? <a href="' + window.GP_CONTACT + '">Écris-nous</a>' : '');
+  list.appendChild(f);
+  function update() {
+    rows.forEach(function (b, i) { b.setAttribute('aria-checked', i === picked ? 'true' : 'false'); });
+    var p = past[picked];
+    if (p) {
+      GP.save({ concert: p });
+      document.getElementById('resume').innerHTML = 'Sur ton diplôme : <b>' + esc(p.ville + ', ' + Number(p.jour) + ' ' + p.moisLong + ' ' + p.an) + '</b>';
+    } else {
+      document.getElementById('resume').textContent = 'Aucun concert n’est encore passé.';
+      document.getElementById('next').setAttribute('aria-disabled', 'true');
+    }
+  }
+  update();
+})();
+</script>
+</body>
+</html>

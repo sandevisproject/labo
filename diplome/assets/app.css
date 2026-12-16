@@ -1,0 +1,40 @@
+/* Garçon Printemps — diplôme souvenir */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0E1018;color:#F6F1E4;font-family:'IBM Plex Mono',ui-monospace,monospace;-webkit-tap-highlight-color:transparent}
+a{color:#F6F1E4}
+button{font:inherit}
+.stage{position:relative;width:100%;max-width:480px;height:100vh;height:100dvh;min-height:560px;margin:0 auto;overflow:hidden;background:#0E1018}
+@media (min-width:520px){.stage{box-shadow:0 0 80px rgba(0,0,0,.6)}}
+
+/* fonds des écrans 1/3 à 3/3 : la cérémonie floutée */
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:blur(8px) brightness(.7) saturate(1.1);transform:scale(1.08)}
+.shade{position:absolute;inset:0;pointer-events:none}
+.screen{position:relative;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.col{min-height:100%;padding:max(14px,env(safe-area-inset-top)) 20px max(30px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
+
+.top{display:flex;align-items:center;justify-content:space-between;height:44px;flex:none}
+.back{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-12px}
+.back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.logo-s{display:block;height:30px;width:auto;filter:drop-shadow(0 1px 6px rgba(0,0,0,.45))}
+.step{width:44px;text-align:right;font-size:11px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+
+.kicker{font-size:11px;font-weight:600;letter-spacing:2px;text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.label{font-size:10px;font-weight:600;letter-spacing:2px;color:rgba(246,241,228,.7)}
+.h1{margin:0;font-family:Archivo,sans-serif;font-stretch:62%;font-weight:900;font-size:50px;line-height:48px;text-transform:uppercase;text-wrap:balance}
+.note{margin:0;text-align:center;font-size:12px;line-height:16px;color:rgba(246,241,228,.75)}
+.note b{color:#F6F1E4}
+.spacer{flex:1;min-height:20px}
+
+.cta{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:64px;border:0;background:#F2A900;color:#111;font-family:Archivo,sans-serif;font-stretch:62%;font-weight:900;font-size:30px;letter-spacing:.5px;text-transform:uppercase;text-decoration:none;box-shadow:0 10px 30px rgba(0,0,0,.35);cursor:pointer;transition:opacity .25s ease}
+.cta svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5}
+.cta[aria-disabled="true"]{opacity:.45;pointer-events:none}
+.ghost{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;border:1.5px solid rgba(246,241,228,.55);background:transparent;color:#F6F1E4;font-family:Archivo,sans-serif;font-stretch:75%;font-weight:800;font-size:17px;letter-spacing:.5px;text-transform:uppercase;cursor:pointer}
+.ghost svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2}
+.link{display:flex;align-items:center;gap:8px;min-height:32px;padding:0;border:0;background:transparent;color:#F6F1E4;font-size:12px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-family:'IBM Plex Mono',monospace}
+:focus-visible{outline:2px solid #F2A900;outline-offset:2px}
+
+@keyframes gpRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.in{animation:gpRise .5s cubic-bezier(.2,.7,.2,1) both}
+.in.d1{animation-delay:.08s}.in.d2{animation-delay:.16s}.in.d3{animation-delay:.24s}
+@media (prefers-reduced-motion:reduce){.in,.row{animation:none!important}}

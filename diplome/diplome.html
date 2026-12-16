@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E1018">
+<title>Garçon Printemps · Ton diplôme</title>
+<link rel="icon" href="assets/logo-blanc.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;600&family=Tinos:ital,wght@0,400;0,700;1,400&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.dip{position:relative;margin-top:14px;padding:0;border:0;width:100%;aspect-ratio:2246/1588;background:#fbf8ee;box-shadow:0 14px 40px rgba(0,0,0,.5);cursor:zoom-in;flex:none}
+.dip canvas{display:block;width:100%;height:100%}
+.dip .zoom{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;justify-content:center;width:28px;height:28px;background:rgba(14,16,24,.78);color:#F6F1E4}
+.dip .zoom svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.thumb{flex:none;background:#1B1E28;width:132px;height:88px;object-fit:cover;box-shadow:0 0 0 1.5px #C39A3E,0 8px 20px rgba(0,0,0,.4);transition:opacity .25s ease}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0;border:0;background:transparent;color:#F6F1E4;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;text-align:left;cursor:pointer}
+.sw .track{position:relative;flex:none;width:40px;height:22px;border-radius:11px;background:rgba(246,241,228,.3);transition:background .2s ease}
+.sw .knob{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#F6F1E4;transition:left .2s ease}
+.sw[aria-checked="true"] .track{background:#D6281E}
+.sw[aria-checked="true"] .knob{left:21px}
+.link svg{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4}
+#view{position:absolute;inset:0;z-index:5;background:rgba(8,9,14,.96);display:none;align-items:center;justify-content:center}
+#view img{transform:rotate(90deg);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#view .x{position:absolute;top:max(14px,env(safe-area-inset-top));right:12px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:transparent;color:#F6F1E4;cursor:pointer}
+#view .x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#view span{position:absolute;bottom:26px;left:0;right:0;text-align:center;font-size:11px;color:rgba(246,241,228,.7)}
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <img class="bg" src="assets/ceremonie-floue.jpg" alt="" aria-hidden="true">
+  <div class="shade" aria-hidden="true" style="background:linear-gradient(180deg,rgba(14,16,24,.3) 0%,rgba(14,16,24,.55) 12%,rgba(14,16,24,.92) 26%,#0E1018 40%)"></div>
+  <div class="screen">
+    <div class="col" style="padding-bottom:max(26px,env(safe-area-inset-bottom))">
+      <div class="top">
+        <a class="back" href="nom.html" aria-label="Retour au nom et à la signature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+        <img class="logo-s" src="assets/logo-blanc.svg" alt="Garçon Printemps">
+        <span class="step">3/3</span>
+      </div>
+      <div class="in" style="margin-top:14px;display:flex;align-items:baseline;justify-content:space-between;gap:10px">
+        <h1 class="h1" style="line-height:50px">Ton diplôme</h1>
+        <span id="numero" style="white-space:nowrap;font-size:10px;font-weight:600;letter-spacing:1px;text-shadow:0 1px 6px rgba(0,0,0,.5)"></span>
+      </div>
+      <button type="button" class="dip in d1" id="open" aria-label="Voir le diplôme en grand">
+        <canvas id="dip" width="2246" height="1588" role="img"></canvas>
+        <span class="zoom" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></span>
+      </button>
+      <div class="in d2" style="margin-top:18px;display:flex;gap:14px;align-items:stretch">
+        <img class="thumb" id="thumb" alt="">
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-width:0">
+          <span class="label">LA PHOTO DE CLASSE</span>
+          <button type="button" class="sw" role="switch" aria-checked="true" id="toggle">Sur le diplôme
+            <span class="track" aria-hidden="true"><span class="knob"></span></span></button>
+          <button type="button" class="link" id="dlPhoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>Télécharger la photo</button>
+        </div>
+      </div>
+      <p class="in d2" id="photoText" style="margin:10px 0 0;font-size:11px;line-height:16px;color:rgba(246,241,228,.7)"></p>
+      <div class="spacer"></div>
+      <div class="in d3" style="display:flex;flex-direction:column;gap:10px">
+        <button type="button" class="cta" id="dl"><span id="dlLabel">Télécharger</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg></button>
+        <button type="button" class="ghost" id="dlStory">Version story 9:16
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="1.5"/></svg></button>
+        <p role="status" id="dlNote" style="margin:0;text-align:center;font-size:11px;line-height:16px;color:rgba(246,241,228,.7)">Image HD 2246 × 1588, prête à imprimer ou à poster.</p>
+      </div>
+    </div>
+  </div>
+  <div id="view" role="dialog" aria-modal="true" aria-label="Ton diplôme en grand">
+    <img id="big" alt="">
+    <button type="button" class="x" id="close" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <span>Tourne ton téléphone · touche pour fermer</span>
+  </div>
+</main>
+<script src="assets/data.js"></script>
+<script>
+(function () {
+  var d = GP.load();
+  if (!d.concert || !d.prenom || !d.nom) { location.replace(d.concert ? 'nom.html' : 'date.html'); return; }
+  var $ = function (id) { return document.getElementById(id); };
+  var D = { prenom: d.prenom, nom: d.nom, sig: d.sig || '', concert: d.concert };
+  var cc = D.concert, photoOn = true, base = null, sigImg = null, photo = null, logo = null, raf = 0;
+  var quand = Number(cc.jour) + ' ' + cc.moisLong + ' ' + cc.an;
+  var dip = $('dip');
+
+  // photo prise par l'artiste à la fin de chaque concert (une par date), sinon l'image d'exemple
+  var photoUrl = cc.photo || window.GP_PHOTO_DEFAUT;
+
+  function num() {
+    var s = (D.prenom + D.nom).toUpperCase(), h = 7;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
+    return 'GP' + cc.jour + cc.mois.normalize('NFD').replace(/[̀-ͯ]/g, '').slice(0, 3) + cc.an.slice(2) + '-' + String(h).padStart(3, '0');
+  }
+  $('numero').textContent = 'N° ' + num();
+  $('thumb').alt = 'Garçon Printemps et le public à la fin du concert de ' + cc.ville;
+  $('thumb').src = photoUrl;
+
+  function load(src, cb) { var i = new Image(); i.onload = function () { cb(i); paint(); }; i.src = src; }
+  load('assets/diplome-base.jpg', function (i) { base = i; });
+  load(photoUrl, function (i) { photo = i; });
+  load('assets/logo-blanc.svg', function (i) { logo = i; });
+  if (D.sig) load(D.sig, function (i) { sigImg = i; });
+  if (document.fonts) {
+    Promise.all(['15px Tinos', '700 24px Tinos', 'italic 12px Tinos', '44px "Mrs Saint Delafield"', '900 100px Archivo', '600 30px "IBM Plex Mono"'].map(function (f) { return document.fonts.load(f).catch(function () { return null; }); }))
+      .then(paint);
+  }
+  function paint() { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; drawDip(); }); }
+
+  function drawDip() {
+    if (!base) return;
+    var g = dip.getContext('2d'), k = 2;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(base, 0, 0, dip.width, dip.height);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.fillStyle = '#1d1a14'; g.textBaseline = 'alphabetic';
+    var date = Number(cc.jour) + ' ' + cc.moisLong.charAt(0).toUpperCase() + cc.moisLong.slice(1) + ' ' + cc.an;
+    function ls(t, x, y, sp, align) { // texte avec interlettrage
+      var chars = Array.from(t), w = -sp;
+      chars.forEach(function (ch) { w += g.measureText(ch).width + sp; });
+      var px = align === 'center' ? x - w / 2 : x;
+      g.textAlign = 'left';
+      chars.forEach(function (ch) { g.fillText(ch, px, y); px += g.measureText(ch).width + sp; });
+    }
+    g.font = '15px Tinos, "Times New Roman", serif';
+    ls(date, 717.1, 295, 0.4, 'center');
+    ls(date, 449.4, 424, 0.4, 'center');
+    ls((cc.ville + ', ' + (cc.lieu || cc.salle)).toUpperCase(), 559.4, 424, 0.4, 'left');
+    ls(cc.ville.toUpperCase(), 764.7, 493, 0.4, 'center');
+    ls(date, 920.3, 493, 0.4, 'center');
+    ls(num(), 909.9, 651, 0.4, 'left');
+    // nom sur la ligne pointillée, réduit s'il est long
+    var name = (D.prenom.trim() + ' ' + D.nom.trim()).toUpperCase(), fs = 24;
+    g.font = '700 ' + fs + 'px Tinos, "Times New Roman", serif';
+    while (g.measureText(name).width + name.length * 1.2 > 420 && fs > 14) { fs--; g.font = '700 ' + fs + 'px Tinos, "Times New Roman", serif'; }
+    ls(name, 594.9, 392, 1.2, 'center');
+    // signature du titulaire
+    if (sigImg) {
+      var iw = sigImg.width, ih = sigImg.height, s = Math.min(200 / iw, 70 / ih);
+      g.drawImage(sigImg, 561 - iw * s / 2, 676 - ih * s / 2, iw * s, ih * s);
+    } else {
+      g.fillStyle = '#1B2340'; g.font = '40px "Mrs Saint Delafield", cursive'; g.textAlign = 'center';
+      g.fillText(D.prenom.trim() + ' ' + D.nom.trim().charAt(0) + '.', 561, 688);
+    }
+    // photo de classe : l'artiste et la foule à la fin du concert, cadre doré + légende
+    var P = [60, 262, 200, 133];
+    if (photoOn) {
+      if (photo) {
+        var sc = Math.max(P[2] / photo.width, P[3] / photo.height);
+        g.save(); g.beginPath(); g.rect(P[0], P[1], P[2], P[3]); g.clip();
+        g.drawImage(photo, P[0] + (P[2] - photo.width * sc) / 2, P[1] + (P[3] - photo.height * sc) / 2, photo.width * sc, photo.height * sc);
+        g.restore();
+      }
+      g.strokeStyle = '#C39A3E'; g.lineWidth = 1.6; g.strokeRect(P[0] - 0.8, P[1] - 0.8, P[2] + 1.6, P[3] + 1.6);
+      g.lineWidth = 0.8; g.strokeRect(P[0] - 5, P[1] - 5, P[2] + 10, P[3] + 10);
+      g.fillStyle = '#8a6a22'; g.font = 'italic 12px Tinos, "Times New Roman", serif'; g.textAlign = 'center';
+      g.fillText('Photo de classe, ' + cc.ville + ', ' + quand, P[0] + P[2] / 2, P[1] + P[3] + 22);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // version story 1080 × 1920 : la photo de fin de concert en haut, le diplôme par-dessus, ton nom en grand
+  function drawStory() {
+    var c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+    var g = c.getContext('2d');
+    g.fillStyle = '#0E1018'; g.fillRect(0, 0, 1080, 1920);
+    if (photo) {
+      var ph = 980, s = Math.max(1080 / photo.width, ph / photo.height);
+      g.drawImage(photo, (1080 - photo.width * s) / 2, (ph - photo.height * s) / 2, photo.width * s, photo.height * s);
+      var fade = g.createLinearGradient(0, 560, 0, 980); fade.addColorStop(0, 'rgba(14,16,24,0)'); fade.addColorStop(1, '#0E1018');
+      g.fillStyle = fade; g.fillRect(0, 560, 1080, 420);
+      var top = g.createLinearGradient(0, 0, 0, 220); top.addColorStop(0, 'rgba(14,16,24,0.6)'); top.addColorStop(1, 'rgba(14,16,24,0)');
+      g.fillStyle = top; g.fillRect(0, 0, 1080, 220);
+    }
+    g.fillStyle = '#F6F1E4'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    if (logo) { var lw = 520, lh = lw * 1230 / 2900; g.save(); g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 30; g.shadowOffsetY = 8; g.drawImage(logo, 540 - lw / 2, 70, lw, lh); g.restore(); }
+    else { g.font = '600 28px "IBM Plex Mono", monospace'; g.fillText('GARÇON PRINTEMPS', 540, 110); }
+    var dw = 960, dh = Math.round(960 * 1588 / 2246), dy = 760;
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 60; g.shadowOffsetY = 24;
+    g.fillStyle = '#fbf8ee'; g.fillRect(60, dy, dw, dh); g.restore();
+    g.drawImage(dip, 60, dy, dw, dh);
+    var name = (D.prenom.trim() + ' ' + D.nom.trim()).toUpperCase();
+    if ('fontStretch' in g) g.fontStretch = 'extra-condensed';
+    var fs = 150; g.font = '900 ' + fs + 'px Archivo, "Arial Narrow", sans-serif';
+    while (g.measureText(name).width > 960 && fs > 56) { fs -= 4; g.font = '900 ' + fs + 'px Archivo, "Arial Narrow", sans-serif'; }
+    g.fillText(name, 540, dy + dh + 70 + fs * 0.8);
+    if ('fontStretch' in g) g.fontStretch = 'normal';
+    g.font = '600 34px "IBM Plex Mono", monospace'; g.fillStyle = '#F2A900';
+    g.fillText('DIPLÔMÉ·E · ' + cc.ville.toUpperCase() + ' · ' + Number(cc.jour) + ' ' + cc.moisLong.toUpperCase() + ' ' + cc.an, 540, dy + dh + 70 + fs * 0.8 + 70);
+    g.font = '400 26px "IBM Plex Mono", monospace'; g.fillStyle = 'rgba(246,241,228,0.6)';
+    g.fillText('Tournée 2026–2027', 540, 1840);
+    return c;
+  }
+
+  function slug(t) { return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
+  function saved() {
+    $('dlLabel').textContent = 'Encore une fois';
+    $('dlNote').textContent = 'C’est dans ta galerie. Félicitations, t’es diplômé·e.';
+  }
+  function saveBlob(blob, name) {
+    if (!blob) return;
+    var file = typeof File === 'function' ? new File([blob], name, { type: 'image/jpeg' }) : null;
+    // sur téléphone, la feuille de partage permet « Enregistrer l'image » dans la galerie
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'Garçon Printemps' }).then(saved).catch(function () {});
+      return;
+    }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    saved();
+  }
+  function download(story) {
+    if (!base) return;
+    drawDip();
+    var c = story ? drawStory() : dip;
+    c.toBlob(function (b) { saveBlob(b, 'diplome-garcon-printemps-' + (slug(D.nom) || 'souvenir') + (story ? '-story' : '') + '.jpg'); }, 'image/jpeg', 0.92);
+  }
+  $('dl').addEventListener('click', function () { download(false); });
+  $('dlStory').addEventListener('click', function () { download(true); });
+  $('dlPhoto').addEventListener('click', function () {
+    if (!photo) return;
+    var c = document.createElement('canvas'); c.width = photo.naturalWidth; c.height = photo.naturalHeight;
+    c.getContext('2d').drawImage(photo, 0, 0);
+    c.toBlob(function (b) { saveBlob(b, 'photo-de-classe-garcon-printemps-' + slug(cc.ville) + '.jpg'); }, 'image/jpeg', 0.95);
+  });
+
+  function updatePhoto() {
+    $('toggle').setAttribute('aria-checked', photoOn ? 'true' : 'false');
+    $('thumb').style.opacity = photoOn ? 1 : 0.45;
+    $('photoText').textContent = 'Prise depuis la scène à la fin du concert de ' + cc.ville + '. T’es quelque part dans la foule.' + (photoOn ? '' : ' Elle n’apparaît pas sur ton diplôme.');
+    dip.setAttribute('aria-label', 'Ton diplôme Garçon Printemps au nom de ' + D.prenom + ' ' + D.nom + ', concert de ' + cc.ville + ' le ' + quand + (photoOn ? ', avec la photo de fin de concert' : ''));
+    $('big').alt = dip.getAttribute('aria-label');
+  }
+  $('toggle').addEventListener('click', function () { photoOn = !photoOn; updatePhoto(); paint(); });
+  updatePhoto();
+
+  // le diplôme en grand, tourné pour remplir l'écran
+  var view = $('view'), big = $('big'), stage = $('stage');
+  $('open').addEventListener('click', function () {
+    drawDip();
+    var W = stage.clientWidth, H = stage.clientHeight, w = Math.min(H * 0.86, W * 0.92 * 2246 / 1588);
+    big.style.width = w + 'px'; big.style.height = (w * 1588 / 2246) + 'px';
+    big.src = dip.toDataURL('image/jpeg', 0.85);
+    view.style.display = 'flex'; $('close').focus();
+  });
+  function close() { view.style.display = 'none'; $('open').focus(); }
+  view.addEventListener('click', close);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && view.style.display === 'flex') close(); });
+})();
+</script>
+</body>
+</html>
