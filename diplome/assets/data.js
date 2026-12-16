@@ -2,7 +2,8 @@
 // Pour ajouter une date : une ligne [date AAAA-MM-JJ, ville, salle, précision].
 // Pour la photo de classe d'un concert : déposer le fichier dans assets/photos/
 // et mettre son nom en 5e colonne, par exemple 'rennes-2026-12-05.jpg'.
-// Deux photos pour une date : les séparer par |, elles s'affichent côte à côte sur le diplôme.
+// Plusieurs photos pour une date : les séparer par | ; la personne choisit celle qui va sur son diplôme.
+// Sans photo, le diplôme reste sans photo (aucune image d'exemple).
 // Une date dans le futur reste grisée (« Bientôt ») jusqu'au jour du concert.
 window.GP_DATES = [
   ['2026-09-04', 'Dijon', 'Lalalib', 'Concert de rentrée', ''],
@@ -20,10 +21,8 @@ window.GP_DATES = [
   ['2027-03-20', 'Saint-Denis (La Réunion)', 'Electropicales', '', ''],
   ['2027-03-24', 'Nantes', 'Le Ferrailleur', 'Festival Nouvel Orage', '']
 ];
-// image utilisée tant que la vraie photo d'un concert n'est pas déposée
 // lien « Écris-nous » sous la liste des dates (mailto:… ou https://…) ; vide = pas de lien
 window.GP_CONTACT = '';
-window.GP_PHOTO_DEFAUT = 'assets/photo-exemple.jpg';
 
 window.GP = {
   MOIS: { '01': ['JAN', 'janvier'], '02': ['FÉV', 'février'], '03': ['MARS', 'mars'], '04': ['AVR', 'avril'], '05': ['MAI', 'mai'], '06': ['JUIN', 'juin'], '07': ['JUIL', 'juillet'], '08': ['AOÛT', 'août'], '09': ['SEPT', 'septembre'], '10': ['OCT', 'octobre'], '11': ['NOV', 'novembre'], '12': ['DÉC', 'décembre'] },

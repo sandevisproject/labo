@@ -28,7 +28,7 @@ Dans `assets/data.js`, une ligne par concert :
 ```
 
 - Une date dans le futur s'affiche grisée (« Bientôt ») et s'ouvre automatiquement le jour du concert.
-- Déposer la photo dans `assets/photos/` et mettre son nom en 5e colonne. Sans photo, une image d'exemple est utilisée.
+- Déposer la photo dans `assets/photos/` et mettre son nom en 5e colonne. Sans photo, le diplôme n’a pas de photo. Plusieurs photos : les séparer par |, la personne choisit la sienne.
 - `GP_CONTACT` (même fichier) : lien « Écris-nous » sous la liste des dates, vide = pas de lien.
 
 ## Tester en local
