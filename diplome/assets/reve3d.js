@@ -15,7 +15,9 @@
 
     var W = opts.width || canvas.clientWidth || 390;
     var H = opts.height || canvas.clientHeight || 844;
-    var maxDpr = Math.min(window.devicePixelRatio || 1, opts.maxDpr || 2);
+    // t\u00e9l\u00e9phone : on plafonne la r\u00e9solution (un \u00e9cran 3x en plein cadre est trop lourd)
+    var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    var maxDpr = Math.min(window.devicePixelRatio || 1, opts.maxDpr || (coarse ? 1.5 : 2));
     var dpr = maxDpr;
 
     var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance', stencil: true });
@@ -25,7 +27,7 @@
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.type = coarse ? T.PCFShadowMap : T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
     var scene = new T.Scene();
@@ -197,7 +199,7 @@
     var sun = new T.DirectionalLight(0xffa868, 2.4);
     sun.position.copy(SUN).multiplyScalar(120).add(new T.Vector3(0, 14, 0));
     sun.castShadow = true;
-    var smSize = (opts.lowShadow ? 1024 : 2048);
+    var smSize = (opts.lowShadow || coarse ? 1024 : 2048);
     sun.shadow.mapSize.set(smSize, smSize);
     var sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 320;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
@@ -1382,7 +1384,7 @@
     function bez(a, b, c, d, t) { var u = 1 - t; return a.clone().multiplyScalar(u * u * u).add(b.clone().multiplyScalar(3 * u * u * t)).add(c.clone().multiplyScalar(3 * u * t * t)).add(d.clone().multiplyScalar(t * t * t)); }
 
     // ---------- boucle + qualit\u00e9 adaptative ----------
-    var raf = 0, last = 0, frames = 0, acc = 0, probeDone = false, t0 = performance.now();
+    var raf = 0, last = 0, frames = 0, acc = 0, probeDone = false, t0 = performance.now(), pendingSize = null, pendingDpr = 0;
     var info = { fps: 0, dpr: dpr, calls: 0, tris: 0 };
     window.__gpReveStats = info;
     var ARR = 5.0; // dur\u00e9e de l'arriv\u00e9e dans l'all\u00e9e
@@ -1429,7 +1431,8 @@
           // une fois pass\u00e9 la porte, l'int\u00e9rieur n'est plus limit\u00e9 au cadre de la porte
           // pr\u00e8s de la porte, plan de coupe tr\u00e8s proche pour ne pas couper le cadre en le traversant
           var nearW = cl > 0.25 && cl < 0.8 ? 0.01 : 0.1;
-          if (camera.near !== nearW) { camera.near = nearW; camera.updateProjectionMatrix(); }
+          // plan proche r\u00e9duit => plan lointain r\u00e9duit aussi, sinon la pr\u00e9cision de profondeur des mobiles s'effondre (scintillement)
+          if (camera.near !== nearW) { camera.near = nearW; camera.far = nearW < 0.05 ? 120 : 900; camera.updateProjectionMatrix(); }
           var inside = camera.position.x > DOOR.x - 0.006;
           if (inside !== board.inside) {
             board.inside = inside;
@@ -1453,16 +1456,19 @@
       if (opts.cam) { camera.position.fromArray(opts.cam.p); camera.lookAt(new T.Vector3().fromArray(opts.cam.t)); }
       for (var ei = 0; ei < EXTRA.length; ei++) EXTRA[ei](t);
       skyMat.uniforms.uRot.value = t * 0.0015;
+      // changements de taille appliqu\u00e9s juste avant le rendu : jamais d'image vide affich\u00e9e (pas de clignotement)
+      if (pendingDpr) { dpr = pendingDpr; pendingDpr = 0; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); info.dpr = dpr; }
+      if (pendingSize) { W = pendingSize[0]; H = pendingSize[1]; pendingSize = null; renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
       renderer.render(scene, camera);
       info.calls = renderer.info.render.calls; info.tris = renderer.info.render.triangles;
       // sonde de fluidit\u00e9 : on baisse la r\u00e9solution si besoin
-      frames++; if (frames > 20) acc += dt;
-      if (!probeDone && frames === 80) {
+      frames++; if (frames > 40) acc += dt;
+      if (!probeDone && frames === 100) {
         var avg = acc / 60; info.fps = Math.round(1000 / avg);
-        if (avg > 24 && dpr > 0.75) { dpr = Math.max(0.75, dpr - 0.5); renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); info.dpr = dpr; frames = 0; acc = 0; }
+        if (avg > 21 && dpr > 0.75) { pendingDpr = Math.max(0.75, dpr - (avg > 40 ? 0.5 : 0.25)); frames = 0; acc = 0; }
         else probeDone = true;
       }
-      if (probeDone && frames % 120 === 0) { info.fps = Math.round(1000 / (acc / (frames - 20))); }
+      if (probeDone && frames % 120 === 0) { info.fps = Math.round(1000 / (acc / (frames - 40))); }
       raf = requestAnimationFrame(frameFn);
     }
     raf = requestAnimationFrame(frameFn);
@@ -1479,8 +1485,9 @@
       },
       resize: function (w, h) {
         if (!w || !h) return;
-        W = w; H = h; renderer.setSize(W, H, false);
-        camera.aspect = W / H; camera.updateProjectionMatrix();
+        // la barre d'adresse mobile change la hauteur sans arr\u00eat : on ignore les petits \u00e9carts
+        if (w === W && Math.abs(h - H) < 140) return;
+        pendingSize = [w, h];
       },
       stop: function () {
         cancelAnimationFrame(raf);
