@@ -17,7 +17,7 @@
     var H = opts.height || canvas.clientHeight || 844;
     // t\u00e9l\u00e9phone : on plafonne la r\u00e9solution (un \u00e9cran 3x en plein cadre est trop lourd)
     var coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    var maxDpr = Math.min(window.devicePixelRatio || 1, opts.maxDpr || (coarse ? 1.5 : 2));
+    var maxDpr = Math.min(window.devicePixelRatio || 1, opts.maxDpr || (coarse ? 1.25 : 2));
     var dpr = maxDpr;
 
     var renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance', stencil: true });
@@ -1385,7 +1385,7 @@
 
     // ---------- boucle + qualit\u00e9 adaptative ----------
     var raf = 0, last = 0, frames = 0, acc = 0, probeDone = false, t0 = performance.now(), pendingSize = null, pendingDpr = 0;
-    var info = { fps: 0, dpr: dpr, calls: 0, tris: 0 };
+    var info = { fps: 0, dpr: dpr, calls: 0, tris: 0, settled: false };
     window.__gpReveStats = info;
     var ARR = 5.0; // dur\u00e9e de l'arriv\u00e9e dans l'all\u00e9e
     function frameFn(now) {
@@ -1462,13 +1462,15 @@
       renderer.render(scene, camera);
       info.calls = renderer.info.render.calls; info.tris = renderer.info.render.triangles;
       // sonde de fluidit\u00e9 : on baisse la r\u00e9solution si besoin
-      frames++; if (frames > 40) acc += dt;
-      if (!probeDone && frames === 100) {
-        var avg = acc / 60; info.fps = Math.round(1000 / avg);
-        if (avg > 21 && dpr > 0.75) { pendingDpr = Math.max(0.75, dpr - (avg > 40 ? 0.5 : 0.25)); frames = 0; acc = 0; }
-        else probeDone = true;
-      }
-      if (probeDone && frames % 120 === 0) { info.fps = Math.round(1000 / (acc / (frames - 40))); }
+      // une seule mesure, tout au d\u00e9but (la page attend info.settled avant de montrer la 3D) :
+      // changer la taille du canvas plus tard fait clignoter l'image sur iPhone
+      frames++; if (frames > 8) acc += dt;
+      if (!probeDone && frames === 32) {
+        var avg = acc / 24; info.fps = Math.round(1000 / avg);
+        if (avg > 19 && dpr > 0.75) pendingDpr = Math.max(0.75, Math.round(dpr * Math.sqrt(16.7 / avg) * 4) / 4);
+        probeDone = true;
+      } else if (probeDone && !info.settled && !pendingDpr) info.settled = true;
+      if (probeDone && frames % 120 === 0) { info.fps = Math.round(1000 / (acc / (frames - 8))); }
       raf = requestAnimationFrame(frameFn);
     }
     raf = requestAnimationFrame(frameFn);
