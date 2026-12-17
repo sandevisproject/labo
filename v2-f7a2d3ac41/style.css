@@ -1,0 +1,84 @@
+:root{
+  --nuit:#04050a;
+  --blanc:#eef0f5;
+  --gris:#9aa1b4;
+  --bleu:#2a6bff;
+  --vert:#a9c46a;
+  --serif:'EB Garamond',Georgia,serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --marge:clamp(18px,4vw,48px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--nuit);color:var(--blanc)}
+body{font-family:var(--serif);overflow:hidden;-webkit-font-smoothing:antialiased}
+body.mode-grille{overflow:auto}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.02em}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#scene.tire{cursor:grabbing}
+#scene.survol{cursor:pointer}
+
+/* chargement : le λ se dessine */
+.chargement{position:fixed;inset:0;z-index:20;background:var(--nuit);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .8s}
+.chargement.fini{opacity:0;pointer-events:none}
+.charge-logo{width:min(26vw,120px);height:auto}
+.charge-logo path{fill:none;stroke:var(--blanc);stroke-width:14;stroke-dasharray:var(--l,20000);stroke-dashoffset:var(--o,20000);transition:stroke-dashoffset .3s}
+.chargement .mono{color:var(--gris);margin:0}
+
+/* en haut à droite, toujours là */
+.haut{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);right:var(--marge);z-index:6;display:flex;gap:22px}
+.haut a,.haut button{text-decoration:none;color:var(--blanc);opacity:.8;min-height:40px;display:inline-flex;align-items:center}
+.haut a:hover,.haut button:hover{opacity:1;text-decoration:underline;text-underline-offset:4px}
+
+/* accueil, en bas à gauche */
+.accueil{position:fixed;left:var(--marge);bottom:calc(env(safe-area-inset-bottom,0px) + clamp(20px,5vh,56px));z-index:5;max-width:min(560px,88vw);pointer-events:none;transition:opacity 1.2s}
+.accueil.cache{opacity:0}
+.nom{margin:0;font-weight:400;font-size:clamp(38px,5.4vw,88px);line-height:.92;letter-spacing:-.01em}
+.nom i{font-style:italic}
+.accroche{margin:12px 0 0;font-size:clamp(18px,1.7vw,25px);line-height:1.2;font-style:italic;color:#dfe3ee;max-width:24ch}
+.aide{margin:18px 0 0;color:var(--gris)}
+
+.etiquette{position:fixed;z-index:7;margin:0;pointer-events:none;padding:6px 9px;background:rgba(4,5,10,.82);color:var(--blanc);white-space:nowrap;opacity:0;transform:translate(14px,14px);transition:opacity .15s}
+.etiquette.vu{opacity:1}
+
+/* la fiche du panneau ouvert */
+.fiche{position:fixed;z-index:8;right:var(--marge);top:50%;width:min(400px,34vw);transform:translateY(-50%);opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s}
+.fiche.ouverte{opacity:1;visibility:visible}
+.fiche-media{display:none}
+.fiche-cat{color:var(--vert);margin:0 0 10px;text-transform:uppercase}
+.fiche-titre{margin:0;font-weight:400;font-size:clamp(34px,3.6vw,54px);line-height:.98}
+.fiche-texte{margin:16px 0 0;font-size:19px;line-height:1.38;color:#dfe3ee}
+.fiche-actions{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:20px}
+.fiche-actions a,.fiche-actions button{font-family:var(--mono);font-size:13px;min-height:40px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--bleu)}
+.fermer{margin-top:22px;min-height:44px;padding:0 16px;border:1px solid rgba(238,240,245,.45)}
+.fermer:hover{background:var(--blanc);color:var(--nuit)}
+
+/* téléphone : la fiche monte du bas, le panneau flotte au-dessus */
+@media (max-width:760px),(pointer:coarse) and (max-width:1024px){
+  .fiche{left:0;right:0;top:auto;bottom:0;width:auto;transform:none;max-height:56vh;overflow:auto;padding:22px var(--marge) calc(env(safe-area-inset-bottom,0px) + 22px);background:linear-gradient(to top,rgba(4,5,10,.98) 80%,rgba(4,5,10,0))}
+  .fiche-titre{font-size:34px}
+  .fiche-texte{font-size:17px}
+  .accueil{max-width:92vw}
+}
+.fiche video{width:100%;max-height:46vh;background:#000;display:block;margin-bottom:16px}
+
+/* la grille de secours (mouvement réduit, pas de WebGL, ou au choix) */
+.grille{position:relative;z-index:4;padding:calc(env(safe-area-inset-top,0px) + 72px) var(--marge) 80px;max-width:1400px;margin:0 auto}
+.grille header{margin-bottom:48px}
+.grille .liste{columns:4 260px;column-gap:20px}
+.grille figure{margin:0 0 28px;break-inside:avoid}
+.grille figure button{display:block;width:100%;text-align:left}
+.grille img{width:100%;height:auto;display:block;background:#111522}
+.grille figcaption{margin-top:8px}
+.grille figcaption b{display:block;font-weight:400;font-size:21px;line-height:1.1}
+.grille figcaption .mono{color:var(--gris)}
+body.mode-grille #scene,body.mode-grille .accueil{display:none}
+body.mode-grille .fiche{position:fixed;inset:0;width:auto;transform:none;top:0;max-height:none;overflow:auto;background:rgba(4,5,10,.97);padding:calc(env(safe-area-inset-top,0px) + 70px) var(--marge) 60px}
+body.mode-grille .fiche > *{max-width:760px;margin-left:auto;margin-right:auto}
+body.mode-grille .fiche-media{display:block;margin-bottom:22px}
+body.mode-grille .fiche-media img{width:100%;height:auto;display:block}
+
+:focus-visible{outline:2px solid var(--vert);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

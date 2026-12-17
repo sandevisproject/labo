@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GAILLARDET Brian</title>
+<meta name="description" content="Brian Gaillardet, direction artistique : vidéo, graphisme, stratégie.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene" aria-label="Un tunnel couvert de panneaux : les projets de Brian Gaillardet, autour de son logo λ posé sur un sol bleu lumineux."></canvas>
+
+<div class="chargement" id="chargement" role="status">
+  <svg class="charge-logo" viewBox="0 0 3000 3000" aria-hidden="true"><path id="chargePath" d=""/></svg>
+  <p class="mono"><span id="chargePct">0</span> %</p>
+</div>
+
+<header class="haut">
+  <button class="mono lien-btn" id="btnGrille" type="button">Voir en grille</button>
+  <a class="mono" id="lienInsta" href="#" target="_blank" rel="noopener">Instagram</a>
+</header>
+
+<div class="accueil cache" id="accueil">
+  <h1 class="nom" id="nom"></h1>
+  <p class="accroche" id="accroche"></p>
+  <p class="mono aide" id="aide">Fais tourner le mur · clique sur un projet</p>
+</div>
+
+<p class="etiquette mono" id="etiquette" aria-hidden="true"></p>
+
+<section class="fiche" id="fiche" aria-hidden="true" aria-labelledby="ficheTitre" role="dialog">
+  <div class="fiche-media" id="ficheMedia"></div>
+  <p class="mono fiche-cat" id="ficheCat"></p>
+  <h2 class="fiche-titre" id="ficheTitre"></h2>
+  <p class="fiche-texte" id="ficheTexte"></p>
+  <div class="fiche-actions" id="ficheActions"></div>
+  <button class="mono fermer" id="fermer" type="button">Remettre au mur <span aria-hidden="true">· Échap</span></button>
+</section>
+
+<main class="grille" id="grille" hidden></main>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
