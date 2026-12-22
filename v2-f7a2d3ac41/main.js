@@ -22,6 +22,9 @@ const LOGO_D = (await fetch('logo.svg').then(r => r.text())).match(/ d="([^"]+)"
 $('#nom').innerHTML = `${esc(S.nom)} <i>${esc(S.prenom)}</i>`;
 $('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Fais tourner le mur · touche un projet'; if (MOBILE) { $('#btnGrille').textContent = 'Grille'; $('#aideGraph').textContent = 'Glisse pour suivre le ruban · touche une création'; }
 $('#lienInsta').href = S.instagram;
+// les coordonnées viennent de projets.json (« site ») ; un champ vide ne s'affiche pas
+const COORD = [S.mail && `<a href="mailto:${esc(S.mail)}">${esc(S.mail)}</a>`, S.instagram && `<a href="${esc(S.instagram)}" target="_blank" rel="noopener">@${esc(S.instagram.replace(/\/+$/, '').split('/').pop())}</a>`].filter(Boolean).join('');
+$('#coordonnees').innerHTML = COORD;
 $('#chargePath').setAttribute('d', LOGO_D);
 
 function webgl() {
@@ -80,8 +83,8 @@ function grille() {
       <figcaption><b>${esc(p.titre)}</b><span class="mono">${esc(CAT[p.categorie])}${estVideo(p) ? ' · lire' : ''} · ${esc(p.pour || '')}</span></figcaption>
     </button></figure>`).join('')}</div>` + ['basic', 'avance'].map(k => `<h2 class="fiche-titre grille-titre">Réels, ${esc(REELS[k].titre.toLowerCase())}</h2>
     <div class="liste">${REELS[k].videos.map((v, i) => `<figure><button type="button" data-k="${k}" data-v="${i}"><img src="${esc(v.affiche)}" alt="${esc(v.titre)}" loading="lazy">
-      <figcaption><b>${esc(v.titre)}</b><span class="mono">Lire · ${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">${esc(MISSIONS.management.nom)}</h2>`;
-  for (const b of ['#btnAccueil', '#btnReels', '#btnGraph', '#btnBureau']) $(b).hidden = true;
+      <figcaption><b>${esc(v.titre)}</b><span class="mono">Lire · ${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">${esc(MISSIONS.management.nom)}</h2><h2 class="fiche-titre grille-titre">Contact</h2><p class="coordonnees">${COORD}</p>`;
+  for (const b of ['#btnAccueil', '#btnReels', '#btnGraph', '#btnBureau', '#btnContact']) $(b).hidden = true;
   let dernier = null;
   g.addEventListener('click', e => {
     const r = e.target.closest('button[data-k]'); if (r) { apresLecture = () => r.focus(); lire(r.dataset.k, +r.dataset.v); return; }
@@ -331,7 +334,12 @@ function scene3d() {
   let plateau = null, traversee = null, avancee = 0, salle = 0, enRoute = false, repos = 0, minuteur = 0;
   let etape = '', imageF = 0, voile = 0, nuit = 1, noirDe = 0, part = 0, dansPlateau = false;   // état du passage
   const oeilT = new THREE.Vector3(), viseT = new THREE.Vector3(), posM = new THREE.Vector3();
-  const HASH = ['', '#reels', '#graphisme', '#communication'], avancer = d => aller(Math.max(0, Math.min(3, salle + d)));
+  const HASH = ['', '#reels', '#graphisme', '#communication', '#contact'], avancer = d => aller(Math.max(0, Math.min(4, salle + d)));
+  let jardin = null, jardinPret = null;
+  function chargerJardin() {
+    if (!jardinPret) { jardinPret = import('./jardin.js').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
+    return jardinPret;
+  }
   let bureau = null, bureauPret = null;
   function chargerBureau() {
     if (!bureauPret) { bureauPret = import('./bureau.js').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
@@ -351,13 +359,13 @@ function scene3d() {
   async function aller(n) {
     if (enRoute || n === salle || occupe() || !pret) return;
     const de = salle, sens = n > de ? 1 : 0, c2 = de + n === 3 && de * n > 0, proche = Math.abs(n - de) === 1 && de + n < 5; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
-    try { await plateauPret; if (n === 2) await chargerAtelier(); if (n === 3) await chargerBureau(); } catch (err) { console.warn('salle indisponible', err); enRoute = false; return; }
+    try { await plateauPret; if (n === 2) await chargerAtelier(); if (n === 3) await chargerBureau(); if (n === 4) await chargerJardin(); } catch (err) { console.warn('salle indisponible', err); enRoute = false; return; }
     salle = n; document.body.classList.toggle('en-salle', !!n); document.body.classList.toggle('en-graph', n === 2); clearTimeout(minuteur);
-    $('#accueil').classList.toggle('cache', !!n); $('#reels').classList.remove('vu', 'fenetres'); $('#graphisme').classList.remove('vu'); $('#communication').classList.remove('vu');
-    [['#btnAccueil', 0], ['#btnReels', 1], ['#btnGraph', 2], ['#btnBureau', 3]].forEach(([b, i]) => { if (i === n) $(b).setAttribute('aria-current', 'page'); else $(b).removeAttribute('aria-current'); });
+    $('#accueil').classList.toggle('cache', !!n); $('#reels').classList.remove('vu', 'fenetres'); $('#graphisme').classList.remove('vu'); $('#communication').classList.remove('vu'); $('#contact').classList.remove('vu');
+    [['#btnAccueil', 0], ['#btnReels', 1], ['#btnGraph', 2], ['#btnBureau', 3], ['#btnContact', 4]].forEach(([b, i]) => { if (i === n) $(b).setAttribute('aria-current', 'page'); else $(b).removeAttribute('aria-current'); });
     try { history.replaceState(null, '', n ? HASH[n] : location.pathname + location.search); } catch {}
     if (n) videos.forEach(v => v.pause()); if (de === 1) plateau.sortir();
-    if (de === 2) await atelier.calmer(); if (de === 3) bureau.sortir(); if (n === 3) bureau.entrer();
+    if (de === 2) await atelier.calmer(); if (de === 3) bureau.sortir(); if (n === 3) bureau.entrer(); if (de === 4) jardin.sortir();
     // la vraie traversée ; si la vidéo ne part pas (téléphone en économie d'énergie…), un simple passage au noir
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, film = proche ? (c2 ? traversee2 : traversee) : null;
     imageF = sens ? 0 : 1e3; voile = 0; plateau.regarder(); if (film && !calme) etape = (sens ? 'aller' : 'retour') + (c2 ? '2' : '');
@@ -368,16 +376,17 @@ function scene3d() {
       const o = { v: 1 }; etape = 'pose' + (c2 ? '2' : ''); await gsap.to(o, { v: 0, duration: .5, ease: 'none', onUpdate: () => { voile = o.v; } });
     } catch (err) {
       const o = { v: 1 }; etape = 'noir'; noirDe = de; voile = 0;
-      await gsap.to(o, { v: 0, duration: .5, onUpdate: () => { nuit = o.v; } }); noirDe = n;
+      await gsap.to(o, { v: 0, duration: .5, onUpdate: () => { nuit = o.v; } }); noirDe = n; if (n === 4) jardin.entrer();
       await gsap.to(o, { v: 1, duration: .8, onUpdate: () => { nuit = o.v; } });
     }
     etape = ''; avancee = n; nuit = 1; voile = 0; plateau.regarder(); enRoute = false; repos = performance.now() + 500;
     if (!n) videos.forEach(v => v.play().catch(() => {}));
     if (n === 1) { plateau.entrer(); traversee && traversee.preparerRetour(); $('#reels').classList.add('vu'); minuteur = setTimeout(() => $('#reels').classList.add('fenetres'), 2000); chargerAtelier().catch(() => {}); }
     if (n === 2) { traversee2 && traversee2.preparerRetour(); atelier.entrer(); $('#graphisme').classList.add('vu'); chargerBureau().catch(() => {}); }
-    if (n === 3) $('#communication').classList.add('vu');
+    if (n === 3) { $('#communication').classList.add('vu'); chargerJardin().catch(() => {}); }
+    if (n === 4) $('#contact').classList.add('vu');
   }
-  $('#btnAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = $('#avancer2').onclick = () => aller(2); $('#avancer').onclick = () => aller(1); $('#btnBureau').onclick = $('#avancer3').onclick = () => aller(3);
+  $('#btnAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = $('#avancer2').onclick = () => aller(2); $('#avancer').onclick = () => aller(1); $('#btnContact').onclick = $('#avancer4').onclick = () => aller(4); $('#btnBureau').onclick = $('#avancer3').onclick = () => aller(3);
   apresLecture = () => { if (salle === 1) { plateau.entrer(); canvas.focus && canvas.focus(); } };
   function lireEcran(k) { plateau.sortir(); lire(k); }
   // les deux fenêtres : une vidéo qui tourne, son nom et son minutage
@@ -604,6 +613,7 @@ function scene3d() {
       if (oeilT.z > -5) { plateau.regarder(oeilT, viseT); plateau.points3D(renderer, etape === 'retour2' && g < traversee2.N * .26, dt, t, 1); }
       qualite(dt); requestAnimationFrame(image); return;
     }
+    if (lieu === 4) { part = 1; jardin.dessiner(renderer, coucheCam, nuit, dt, t); qualite(dt); requestAnimationFrame(image); return; }
     if (lieu === 3) { part = 1; bureau.dessiner(renderer, coucheCam, nuit, dt, t); qualite(dt); requestAnimationFrame(image); return; }
     if (lieu === 2) {
       part = 1; atelier.dessiner(renderer, coucheCam, nuit, dt, t);

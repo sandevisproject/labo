@@ -149,3 +149,9 @@ body.en-graph::before{opacity:1}.en-graph .haut a,.en-graph .haut button{opacity
 .fil.muet{font-style:italic}
 @media (max-width:760px){.long{display:none}.en-salle .haut #btnGrille{display:none}.fil{font-size:18px}#communication .nom i{display:block}}
 .grille-liste{list-style:none;margin:0 0 12px;padding:0;font-size:22px;line-height:1.5}
+
+/* le contact */
+.coordonnees{margin:.5em 0 0;font:400 clamp(21px,1.9vw,32px)/1.5 'EB Garamond',Garamond,serif}
+.coordonnees a{display:table;color:var(--blanc);text-decoration:none;border-bottom:1px solid rgba(238,240,245,.35);padding:4px 0;transition:border-color .3s}
+.coordonnees a:hover,.coordonnees a:focus-visible{border-color:var(--blanc);outline:none}
+.reels.vu .coordonnees a{pointer-events:auto}.reels:not(.vu) .coordonnees a{pointer-events:none;visibility:hidden}

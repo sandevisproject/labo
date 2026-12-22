@@ -5,7 +5,8 @@
     "prenom": "Brian",
     "accroche": "Je construis l’image, je crée la stratégie, vous faites la musique.",
     "role": "Direction artistique · image · stratégie",
-    "instagram": "https://www.instagram.com/brian.gldt/"
+    "instagram": "https://www.instagram.com/brian.gldt/",
+    "mail": ""
   },
   "projets": [
     {"id": "photomaton", "titre": "Photomaton", "categorie": "graphisme", "pour": "M4DEN", "annee": "[ANNÉE]",
