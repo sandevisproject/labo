@@ -250,11 +250,13 @@ function scene3d() {
   const panneaux = [];
   const geo = new THREE.PlaneGeometry(1, 1);
   const videos = [];   // sur ordinateur, les vidéos jouent en boucle, sans le son, dans leur panneau
+  // au mur : une version légère (medias/mur) ; la vraie vidéo n'est chargée que lorsqu'on ouvre le projet
+  const mural = p => p.media.replace('medias/', 'medias/mur/');
   function textureVideo(p) {
     const v = document.createElement('video');
-    Object.assign(v, { src: p.media, muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' });
+    Object.assign(v, { src: mural(p), muted: true, loop: true, playsInline: true, crossOrigin: 'anonymous', preload: 'auto' });
     v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
-    const t = new THREE.VideoTexture(v); t.colorSpace = THREE.SRGBColorSpace;
+    const t = new THREE.VideoTexture(v); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(4, maxAniso);
     videos.push(v);
     return { v, t };
   }
@@ -476,7 +478,7 @@ function scene3d() {
       } else {
         const vv = vidParProjet.get(p.id);
         if (vv) {
-          videoOuverte = vv.v; vv.v.currentTime = 0; vv.v.muted = false; vv.v.play().catch(() => {});
+          videoOuverte = vv.v; vv.v.src = p.media; vv.v.muted = false; vv.v.play().catch(() => {});
           const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Couper le son';
           b.onclick = () => { vv.v.muted = !vv.v.muted; b.textContent = vv.v.muted ? 'Mettre le son' : 'Couper le son'; };
           const b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Pause';
@@ -514,7 +516,7 @@ function scene3d() {
       onComplete: () => {
         mur.attach(m); m.position.copy(h.pos); m.quaternion.copy(h.quat); m.scale.copy(h.scale);
         m.renderOrder = 0; m.material.depthTest = true; m.layers.set(0);
-        const vv = vidParProjet.get(m.userData.p.id);
+        const vv = vidParProjet.get(m.userData.p.id); if (vv) { vv.v.src = mural(m.userData.p); vv.v.muted = true; vv.v.play().catch(() => {}); }
         m.material.map = vv && vv.ok ? vv.t : textures[m.userData.i]; m.material.needsUpdate = true;
         m.userData.retour = false; ouvert = null;
         canvas.focus && canvas.focus();
