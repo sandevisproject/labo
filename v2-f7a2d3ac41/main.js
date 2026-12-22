@@ -111,7 +111,7 @@ function scene3d() {
 
   const canvas = $('#scene');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE || devicePixelRatio < 2, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -631,19 +631,22 @@ function scene3d() {
   }
   const intro_e = () => intro;
 
-  // qualité adaptative : si l'appareil peine (moins de ~40 images/s), on allège par paliers
-  let niveau = 0, echant = [], attente = 0;
+  // qualité adaptative : si l'appareil peine vraiment (moins de ~36 images/s), on allège par paliers.
+  // On laisse passer le chargement, on touche d'abord aux effets, et la netteté garde toujours un plancher.
+  let niveau = 0, echant = [], attente = 5;
+  const nettete = r => renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), r));
   function qualite(dt) {
     if (!pret || niveau >= 3 || location.search.includes('debug')) return;
-    if (attente > 0) { attente -= dt; return; }
+    if (enRoute) { attente = 2; echant = []; return; }           // une salle se charge ou se traverse : mesure faussée
+    if (attente > 0) { attente -= Math.min(dt, .1); return; }
     echant.push(dt);
-    if (echant.length < 90) return;
-    const moy = echant.reduce((a, b) => a + b, 0) / echant.length; echant = [];
-    if (moy < 1 / 42) { niveau = 3; return; }          // ça tourne bien : on ne touche plus à rien
-    niveau++; attente = 1;
-    if (niveau === 1) renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
-    if (niveau === 2) { ciel.material.defines.STEPS = 3; ciel.material.defines.OCT = 2; ciel.material.needsUpdate = true; particules.visible = false; }
-    if (niveau === 3) renderer.setPixelRatio(1);
+    if (echant.length < 120) return;
+    const med = echant.sort((a, b) => a - b)[60]; echant = [];    // la médiane ignore les à-coups isolés
+    if (med < 1 / 36) { attente = 8; return; }
+    niveau++; attente = 2;
+    if (niveau === 1) { ciel.material.defines.STEPS = 3; ciel.material.defines.OCT = 2; ciel.material.needsUpdate = true; particules.visible = false; }
+    if (niveau === 2) nettete(1.6);
+    if (niveau === 3) nettete(1.3);
     taille();
   }
 
