@@ -16,7 +16,7 @@ const S = DATA.site, P = DATA.projets;
 const LOGO_D = (await fetch('logo.svg').then(r => r.text())).match(/ d="([^"]+)"/)[1];
 
 $('#nom').innerHTML = `${esc(S.nom)} <i>${esc(S.prenom)}</i>`;
-$('#accroche').textContent = S.accroche;
+$('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Fais tourner le mur · touche un projet';
 $('#lienInsta').href = S.instagram;
 $('#chargePath').setAttribute('d', LOGO_D);
 
@@ -96,7 +96,7 @@ function scene3d() {
   const camera = new THREE.PerspectiveCamera(MOBILE ? 60 : 50, innerWidth / innerHeight, 0.1, 600);
 
   // dimensions du tunnel
-  const R = 9, ROWS = MOBILE ? 2 : 3, PH = 1.9, GAP_Y = 0.34, Y0 = 0.3, GAP = 0.32;
+  const R = 15.4, ROWS = 2, PH = 2.5, GAP_Y = 0.42, Y0 = 1.45, GAP = 0.75;   // les projets sont accrochés sur le grand mur courbe
   const rowY = r => Y0 + PH / 2 + r * (PH + GAP_Y);
   const HAUT = Y0 + ROWS * (PH + GAP_Y);
   const CAM = MOBILE ? new THREE.Vector3(0, 2.5, 8.4) : new THREE.Vector3(0, 2.3, 6.3);
@@ -168,12 +168,13 @@ function scene3d() {
       }`
   }));
   const cielScene = new THREE.Scene(); cielScene.add(ciel);
+  const CIEL = false;   // la salle a un plafond : le ciel d'aurores n'est plus dessiné (et le téléphone respire)
 
   /* les particules */
   const NP = MOBILE ? 220 : 650;
   const pp = new Float32Array(NP * 3);
   for (let i = 0; i < NP; i++) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (R - 1);
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 8;
     pp.set([Math.cos(a) * r, Math.random() * (HAUT + 6), Math.sin(a) * r], i * 3);
   }
   const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
@@ -186,8 +187,8 @@ function scene3d() {
      Trois images : le fond (béton, herbe, lierre, projecteurs ; le ciel est transparent),
      le λ seul (posé par-dessus les panneaux) et la lumière que reçoivent les panneaux. */
   const APP = MOBILE ? 'tel' : 'ordi';
-  const plaque = (nom, couleur = true) => { const t = tex.load(`plaques/${APP}-${nom}.webp`); if (couleur) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-  const fondTex = plaque('fond'), lambdaTex = plaque('lambda'), lumTex = plaque('lumiere', false);
+  const plaque = (nom, couleur = true) => { const t = tex.load(`plaques/${APP}-${nom}.webp?v=salle1`); if (couleur) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+  const fondTex = plaque('fond'), lambdaTex = plaque('avant'), lumTex = plaque('lumiere', false);
   const ecran = { uRes: { value: new THREE.Vector2(1, 1) }, uLum: { value: lumTex }, uAsp: { value: 1 } };   // uAsp : largeur du cadre / largeur de l'image
   const allume = { value: 0 }, assombri = { value: 1 };
   const coucheCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -281,7 +282,7 @@ function scene3d() {
   addEventListener('wheel', e => {
     if (ouvert || !pret) return;
     e.preventDefault();
-    vit += (e.deltaY + e.deltaX) * .00011;
+    vit += (e.deltaY + e.deltaX) * .00008;
     vit = THREE.MathUtils.clamp(vit, -.07, .07);
   }, { passive: false });
   canvas.addEventListener('pointerdown', e => {
@@ -297,7 +298,7 @@ function scene3d() {
     deplace += Math.abs(dx) + Math.abs(dy);
     // sur téléphone, glisser vers le haut ou le bas fait aussi tourner le mur (comme un défilement)
     const m_ = MOBILE && Math.abs(dy) > Math.abs(dx) ? -dy * .8 : -dx;
-    const d = m_ * (MOBILE ? .0062 : .0042);
+    const d = m_ * (MOBILE ? .0044 : .0030);
     rot += d; vit = d * .9;
   });
   const lacher = e => {
@@ -465,7 +466,7 @@ function scene3d() {
     // les couches : ciel et panneaux en 3D, décor et λ rendus dans Blender
     renderer.clear();
     camera.layers.set(0);
-    renderer.render(cielScene, camera);
+    if (CIEL) renderer.render(cielScene, camera);
     renderer.render(coucheFond, coucheCam);
     renderer.clearDepth();
     renderer.render(scene, camera);

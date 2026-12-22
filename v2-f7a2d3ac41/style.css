@@ -82,3 +82,6 @@ body.mode-grille .fiche-media img{width:100%;height:auto;display:block}
 
 :focus-visible{outline:2px solid var(--vert);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ordinateur : un voile sombre derrière la fiche, les affiches du mur passent dessous */
+@media (min-width: 761px) { body:not(.mode-grille) .fiche::before { content: ''; position: absolute; inset: -100vh -12vw -100vh -14vw; z-index: -1; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(5,6,6,.84) 30%); } }
