@@ -282,7 +282,7 @@ function scene3d() {
       for (const i of rangee) {
         const p = P[i], w = largeur(p), h = hauteur(p);
         ajuster(textures[i], w / h);
-        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: textures[i], toneMapped: false })); eclairer(m.material);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: textures[i], toneMapped: false, transparent: true })); eclairer(m.material);     // toujours « transparent » : changer en route recompilerait l'effet et ferait saccader
         m.scale.set(w, h, 1);
         m.userData = { p, i, a: (pos + w / 2) / R, r, y: rowY(r), w, h, avance: 0 };
         mur.add(m); panneaux.push(m);
@@ -320,13 +320,19 @@ function scene3d() {
   /* d'une salle à l'autre */
   let atelier = null, traversee2 = null, atelierPret = null;
   const occupe = () => ouvert || (atelier && atelier.ouvert);
+  // chaque salle est dessinée une fois, sans être vue, pendant qu'on est à l'arrêt : images et effets sont prêts avant de partir
+  const aChauffer = [];
+  function chauffer() {
+    if (!aChauffer.length || enRoute || !pret || occupe()) return;
+    const f = aChauffer.shift(); try { if (f() === false) aChauffer.push(f); } catch (err) { console.warn('préparation', err); }
+  }
   let plateau = null, traversee = null, avancee = 0, salle = 0, enRoute = false, repos = 0, minuteur = 0;
   let etape = '', imageF = 0, voile = 0, nuit = 1, noirDe = 0, part = 0, dansPlateau = false;   // état du passage
   const oeilT = new THREE.Vector3(), viseT = new THREE.Vector3(), posM = new THREE.Vector3();
   const HASH = ['', '#reels', '#graphisme', '#communication'], avancer = d => aller(Math.max(0, Math.min(3, salle + d)));
   let bureau = null, bureauPret = null;
   function chargerBureau() {
-    if (!bureauPret) { bureauPret = import('./bureau.js').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
+    if (!bureauPret) { bureauPret = import('./bureau.js').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
     return bureauPret;
   }
   // l'atelier est lourd : on ne le charge que lorsqu'on approche
@@ -334,7 +340,7 @@ function scene3d() {
     if (!atelierPret) {
       atelierPret = import('./atelier.js').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, projets: P, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp,
         fiche: { montrer(p, fin) { remplirFiche(p, false); $('#fermer').firstChild.textContent = 'Reposer sur le ruban '; $('#graphisme').classList.remove('vu'); surFermeture = fin; montrerFiche(); }, cacher: cacherFiche, fini() { if (salle === 2 && !enRoute) $('#graphisme').classList.add('vu'); canvas.focus && canvas.focus(); } } }))
-        .then(a => { atelier = a; taille(); if (window.__labo) window.__labo.atelier = a; });
+        .then(a => { atelier = a; taille(); aChauffer.push(() => { a.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.atelier = a; });
       atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
       import('./traversee.js').then(m => m.creerTraversee({ THREE, APP, suite: '2' })).then(p => { traversee2 = p; taille(); if (window.__labo) window.__labo.traversee2 = p; }).catch(err => console.warn('deuxième traversée indisponible', err));
     }
@@ -348,7 +354,7 @@ function scene3d() {
     $('#accueil').classList.toggle('cache', !!n); $('#reels').classList.remove('vu', 'fenetres'); $('#graphisme').classList.remove('vu'); $('#communication').classList.remove('vu');
     [['#btnAccueil', 0], ['#btnReels', 1], ['#btnGraph', 2], ['#btnBureau', 3]].forEach(([b, i]) => { if (i === n) $(b).setAttribute('aria-current', 'page'); else $(b).removeAttribute('aria-current'); });
     try { history.replaceState(null, '', n ? HASH[n] : location.pathname + location.search); } catch {}
-    if (n) videos.forEach(v => v.pause()); if (n === 1) plateau.entrer(); else if (de === 1) plateau.sortir();
+    if (n) videos.forEach(v => v.pause()); if (de === 1) plateau.sortir();
     if (de === 2) await atelier.calmer(); if (de === 3) bureau.sortir(); if (n === 3) bureau.entrer();
     // la vraie traversée ; si la vidéo ne part pas (téléphone en économie d'énergie…), un simple passage au noir
     const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, film = proche ? (c2 ? traversee2 : traversee) : null;
@@ -365,7 +371,7 @@ function scene3d() {
     }
     etape = ''; avancee = n; nuit = 1; voile = 0; plateau.regarder(); enRoute = false; repos = performance.now() + 500;
     if (!n) videos.forEach(v => v.play().catch(() => {}));
-    if (n === 1) { traversee && traversee.preparerRetour(); $('#reels').classList.add('vu'); minuteur = setTimeout(() => $('#reels').classList.add('fenetres'), 2000); chargerAtelier().catch(() => {}); }
+    if (n === 1) { plateau.entrer(); traversee && traversee.preparerRetour(); $('#reels').classList.add('vu'); minuteur = setTimeout(() => $('#reels').classList.add('fenetres'), 2000); chargerAtelier().catch(() => {}); }
     if (n === 2) { traversee2 && traversee2.preparerRetour(); atelier.entrer(); $('#graphisme').classList.add('vu'); chargerBureau().catch(() => {}); }
     if (n === 3) $('#communication').classList.add('vu');
   }
@@ -575,7 +581,7 @@ function scene3d() {
         o = 1 - devant * Math.min(1, Math.max(0, (part - .10) / .16)); o *= 1 - Math.min(1, Math.max(0, (part - .50) / .10));
       }
       if (m.material.userData.lumF) m.material.userData.lumF.value = 1 - Math.min(1, part / .08);
-      m.visible = o > .01; m.material.opacity = o; if (m.material.transparent !== o < 1) { m.material.transparent = o < 1; m.material.needsUpdate = true; }
+      m.visible = o > .01; m.material.opacity = o;
       m.material.color.setScalar(c);
     }
 
@@ -585,6 +591,7 @@ function scene3d() {
     pg.attributes.position.needsUpdate = true;
 
     // les couches : ciel et panneaux en 3D, décor et λ rendus dans Blender
+    chauffer();
     renderer.clear();
     // où en est la caméra : grande salle, traversée filmée, ou plateau
     const lieu = etape === 'noir' ? noirDe : etape.startsWith('pose') ? salle : etape ? -1 : avancee;
@@ -592,7 +599,7 @@ function scene3d() {
       const g = Math.min(imageF, traversee2.N - 1); traversee2.pose(g, oeilT, viseT); part = 1; traversee2.u.uAlpha.value = voile;
       if (voile < 1) { if (etape === 'aller2') plateau.decor(renderer, coucheCam, 1, 1); else atelier.dessiner(renderer, coucheCam, 1, dt, t); }
       if (voile > 0) renderer.render(traversee2.fond, coucheCam);
-      if (oeilT.z > -5) { plateau.regarder(oeilT, viseT); plateau.points3D(renderer, etape === 'retour2' && g < 34, dt, t, 1); }
+      if (oeilT.z > -5) { plateau.regarder(oeilT, viseT); plateau.points3D(renderer, etape === 'retour2' && g < traversee2.N * .26, dt, t, 1); }
       qualite(dt); requestAnimationFrame(image); return;
     }
     if (lieu === 3) { part = 1; bureau.dessiner(renderer, coucheCam, nuit, dt, t); qualite(dt); requestAnimationFrame(image); return; }
@@ -668,9 +675,9 @@ function scene3d() {
     $('#chargement').classList.add('fini');
     manager.onLoad = () => {};
     // la salle suivante se charge pendant qu'on regarde celle-ci
-    plateauPret = import('./plateau.js').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(p => { plateau = p; taille(); if (window.__labo) window.__labo.plateau = p; });
+    plateauPret = import('./plateau.js').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(p => { plateau = p; taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) window.__labo.plateau = p; });
     plateauPret.catch(() => {});
-    import('./traversee.js').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
+    import('./traversee.js').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
       e: 1, duration: 4.2, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },

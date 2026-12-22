@@ -28,6 +28,7 @@ export async function creerPlateau({ THREE, APP, MOBILE, REELS, videosPage, couc
 
   let dedans = false;
   const P = {
+    pret: () => { const i = fond.userData.u.uMap.value.image; return !!(i && (i.complete ?? true) && i.width); },
     cam, scene, points, vids, u,
     taille(l, h, ratioPixels) { cam.aspect = l / h; cam.updateProjectionMatrix(); nuage.taille(h, ratioPixels); },
     entrer() { if (dedans) return; dedans = true; for (const k in vids) vids[k].v.play().catch(() => {}); },
