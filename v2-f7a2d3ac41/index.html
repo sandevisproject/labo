@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=salle1">
+<link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -27,6 +27,10 @@
 </div>
 
 <header class="haut">
+  <button class="mono lien-btn" id="btnAccueil" type="button" aria-current="page">Accueil</button>
+  <button class="mono lien-btn" id="btnReels" type="button">Réels</button>
+  <button class="mono lien-btn" id="btnGraph" type="button">Graphisme</button>
+  <button class="mono lien-btn" id="btnBureau" type="button" aria-label="Communication et management">Com<span class="long">munication</span></button>
   <button class="mono lien-btn" id="btnGrille" type="button">Voir en grille</button>
   <a class="mono" id="lienInsta" href="#" target="_blank" rel="noopener">Instagram</a>
 </header>
@@ -35,6 +39,57 @@
   <h1 class="nom" id="nom"></h1>
   <p class="accroche" id="accroche"></p>
   <p class="mono aide" id="aide">Fais tourner le mur · clique sur un projet</p>
+  <button class="mono avancer" id="avancer" type="button">Avancer vers les réels <span aria-hidden="true">↓</span></button>
+</div>
+
+<section class="reels" id="reels" aria-label="Réels de communication">
+  <div class="fenetres-rang">
+    <button class="fenetre" id="fenetre-basic" type="button">
+      <video muted loop playsinline preload="none"></video>
+      <i class="coin a"></i><i class="coin b"></i><i class="coin c"></i><i class="coin d"></i>
+      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="mono fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
+    </button>
+    <button class="fenetre" id="fenetre-avance" type="button">
+      <video muted loop playsinline preload="none"></video>
+      <i class="coin a"></i><i class="coin b"></i><i class="coin c"></i><i class="coin d"></i>
+      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="mono fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
+    </button>
+  </div>
+  <div class="reels-texte">
+    <h2 class="nom">Réels <i>de communication</i></h2>
+    <p class="accroche">Basic ou avancé : choisis une fenêtre.</p>
+    <button class="mono avancer" id="avancer2" type="button">Avancer vers le graphisme <span aria-hidden="true">↓</span></button>
+  </div>
+</section>
+
+<section class="reels" id="graphisme" aria-label="Graphisme et photographie">
+  <div class="reels-texte">
+    <h2 class="nom">Graphisme <i>et photographie</i></h2>
+    <p class="accroche">De la feuille blanche à l’image finie.</p>
+    <p class="mono aide" id="aideGraph">Clique sur une création</p>
+    <button class="mono avancer" id="avancer3" type="button">Avancer vers la communication <span aria-hidden="true">↓</span></button>
+  </div>
+</section>
+
+<section class="reels" id="communication" aria-label="Communication et management">
+  <div class="objets" id="objets"></div>
+  <div class="reels-texte">
+    <h2 class="nom">Communication <i>et management</i></h2>
+  </div>
+</section>
+
+<div class="lecteur" id="lecteur" role="dialog" aria-hidden="true" aria-labelledby="lecteurTitre">
+  <div class="lecteur-boite">
+    <div class="lecteur-video" id="lecteurVideo"></div>
+    <p class="mono fiche-cat" id="lecteurCat"></p>
+    <h2 class="fiche-titre" id="lecteurTitre"></h2>
+    <p class="fiche-texte" id="lecteurPour"></p>
+    <div class="lecteur-actions">
+      <button class="mono" id="lecteurAvant" type="button">← Précédent</button>
+      <button class="mono" id="lecteurApres" type="button">Suivant →</button>
+      <button class="mono" id="lecteurFermer" type="button">Fermer</button>
+    </div>
+  </div>
 </div>
 
 <p class="etiquette mono" id="etiquette" aria-hidden="true"></p>
@@ -50,6 +105,6 @@
 
 <main class="grille" id="grille" hidden></main>
 
-<script type="module" src="main.js?v=salle1"></script>
+<script type="module" src="main.js"></script>
 </body>
 </html>

@@ -12,11 +12,15 @@ const vignette = p => 'vignettes/' + p.vignette.split('/').pop().replace(/\.[^.]
 const estVideo = p => /\.(mp4|webm|mov)$/i.test(p.media);
 
 const DATA = await fetch('projets.json').then(r => r.json());
+// un champ encore à remplir (entre crochets dans projets.json) ne s'affiche pas
+for (const p of DATA.projets) for (const k of ['annee', 'description']) if (/^\s*\[/.test(p[k] || '')) p[k] = '';
 const S = DATA.site, P = DATA.projets;
+const REELS = await fetch('reels.json').then(r => r.json());
+const MISSIONS = await fetch('missions.json').then(r => r.json());
 const LOGO_D = (await fetch('logo.svg').then(r => r.text())).match(/ d="([^"]+)"/)[1];
 
 $('#nom').innerHTML = `${esc(S.nom)} <i>${esc(S.prenom)}</i>`;
-$('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Fais tourner le mur · touche un projet';
+$('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Fais tourner le mur · touche un projet'; if (MOBILE) { $('#btnGrille').textContent = 'Grille'; $('#aideGraph').textContent = 'Glisse pour suivre le ruban · touche une création'; }
 $('#lienInsta').href = S.instagram;
 $('#chargePath').setAttribute('d', LOGO_D);
 
@@ -46,6 +50,25 @@ function cacherFiche() {
 $('#fermer').addEventListener('click', () => surFermeture && surFermeture());
 addEventListener('keydown', e => { if (e.key === 'Escape' && fiche.classList.contains('ouverte') && surFermeture) surFermeture(); });
 
+/* ---------- la lecture des réels, en grand ---------- */
+const lecteur = $('#lecteur');
+let lecture = null, apresLecture = null;
+function lire(k, i = 0) {
+  const R_ = REELS[k], n = R_.videos.length; i = (i + n) % n; const v = R_.videos[i]; lecture = { k, i };
+  $('#lecteurCat').textContent = `Réel ${R_.titre.toLowerCase()} · ${i + 1} / ${n}`;
+  $('#lecteurTitre').textContent = v.titre; $('#lecteurPour').textContent = v.pour || '';
+  $('#lecteurVideo').innerHTML = `<video src="${esc(v.media)}" poster="${esc(v.affiche)}" controls playsinline autoplay></video>`;
+  if (!lecteur.classList.contains('ouvert')) { lecteur.classList.add('ouvert'); lecteur.setAttribute('aria-hidden', 'false'); $('#lecteurFermer').focus({ preventScroll: true }); }
+}
+function fermerLecteur() {
+  if (!lecture) return; lecture = null; $('#lecteurVideo').innerHTML = ''; lecteur.classList.remove('ouvert'); lecteur.setAttribute('aria-hidden', 'true'); apresLecture && apresLecture();
+}
+$('#lecteurFermer').onclick = fermerLecteur;
+$('#lecteurAvant').onclick = () => lire(lecture.k, lecture.i - 1);
+$('#lecteurApres').onclick = () => lire(lecture.k, lecture.i + 1);
+lecteur.addEventListener('click', e => { if (e.target === lecteur) fermerLecteur(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') fermerLecteur(); });
+
 /* ---------- la grille de secours ---------- */
 function grille() {
   document.body.classList.add('mode-grille');
@@ -55,9 +78,13 @@ function grille() {
     <div class="liste">${P.map((p, i) => `<figure><button type="button" data-i="${i}">
       <img src="${esc(vignette(p))}" alt="${esc(p.titre)}" loading="lazy">
       <figcaption><b>${esc(p.titre)}</b><span class="mono">${esc(CAT[p.categorie])}${estVideo(p) ? ' · lire' : ''} · ${esc(p.pour || '')}</span></figcaption>
-    </button></figure>`).join('')}</div>`;
+    </button></figure>`).join('')}</div>` + ['basic', 'avance'].map(k => `<h2 class="fiche-titre grille-titre">Réels, ${esc(REELS[k].titre.toLowerCase())}</h2>
+    <div class="liste">${REELS[k].videos.map((v, i) => `<figure><button type="button" data-k="${k}" data-v="${i}"><img src="${esc(v.affiche)}" alt="${esc(v.titre)}" loading="lazy">
+      <figcaption><b>${esc(v.titre)}</b><span class="mono">Lire · ${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">${esc(MISSIONS.management.nom)}</h2>`;
+  for (const b of ['#btnAccueil', '#btnReels', '#btnGraph', '#btnBureau']) $(b).hidden = true;
   let dernier = null;
   g.addEventListener('click', e => {
+    const r = e.target.closest('button[data-k]'); if (r) { apresLecture = () => r.focus(); lire(r.dataset.k, +r.dataset.v); return; }
     const b = e.target.closest('button[data-i]'); if (!b) return;
     dernier = b; remplirFiche(P[+b.dataset.i], true); montrerFiche();
   });
@@ -187,22 +214,22 @@ function scene3d() {
      Trois images : le fond (béton, herbe, lierre, projecteurs ; le ciel est transparent),
      le λ seul (posé par-dessus les panneaux) et la lumière que reçoivent les panneaux. */
   const APP = MOBILE ? 'tel' : 'ordi';
-  const plaque = (nom, couleur = true) => { const t = tex.load(`plaques/${APP}-${nom}.webp?v=salle1`); if (couleur) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+  const plaque = (nom, couleur = true) => { const t = tex.load(`plaques/${APP}-${nom}.webp`); if (couleur) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
   const fondTex = plaque('fond'), lambdaTex = plaque('avant'), lumTex = plaque('lumiere', false);
   const ecran = { uRes: { value: new THREE.Vector2(1, 1) }, uLum: { value: lumTex }, uAsp: { value: 1 } };   // uAsp : largeur du cadre / largeur de l'image
   const allume = { value: 0 }, assombri = { value: 1 };
   const coucheCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const couche = (t) => {
+  const couche = (t, libre = false, centre = .5) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uMap: { value: t }, uAsp: ecran.uAsp, uAllume: allume, uSombre: assombri },
-      vertexShader: `varying vec2 vUv; uniform float uAsp; void main(){ vUv = vec2(.5 + (uv.x - .5) * uAsp, uv.y); gl_Position = vec4(position.xy, 0., 1.); }`,
-      fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform float uAllume, uSombre;
-        void main(){ vec4 c = texture2D(uMap, clamp(vUv, 0., 1.)); c.rgb *= uAllume * uSombre; gl_FragColor = c;
+      uniforms: { uMap: { value: t }, uAsp: ecran.uAsp, uAllume: libre ? { value: 1 } : allume, uSombre: libre ? { value: 1 } : assombri, uZoom: { value: 1 }, uForce: { value: 1 }, uAlpha: { value: 1 }, uCentre: { value: centre }, uDec: { value: 0 } },
+      vertexShader: `varying vec2 vUv; uniform float uAsp, uZoom, uCentre, uDec; void main(){ vUv = vec2(.5 + uDec + (uv.x - .5) * uAsp / uZoom, uCentre + (uv.y - uCentre) / uZoom); gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform float uAllume, uSombre, uForce, uAlpha;
+        void main(){ vec4 c = texture2D(uMap, clamp(vUv, 0., 1.)); vec2 hb = max(max(-vUv, vUv - 1.), 0.); c.rgb *= uAllume * uSombre * uForce * (1. - smoothstep(0., .05, max(hb.x, hb.y))); c.a *= uAlpha; gl_FragColor = c;
         #include <colorspace_fragment>
       }`
     }));
-    m.frustumCulled = false; const sc_ = new THREE.Scene(); sc_.add(m); return sc_;
+    m.frustumCulled = false; const sc_ = new THREE.Scene(); sc_.add(m); sc_.userData.u = m.material.uniforms; return sc_;
   };
   const coucheFond = couche(fondTex), coucheLambda = couche(lambdaTex);
   const RAPPORT = MOBILE ? 1440 / 1400 : 2700 / 1150;   // proportions des images rendues
@@ -279,15 +306,86 @@ function scene3d() {
   let rot = 0, vit = 0, intro = 1, pret = false, ouvert = null, survole = null;
   let tire = null, deplace = 0;
   const pointeur = new THREE.Vector2(9, 9), ray = new THREE.Raycaster();
+  // défiler fait avancer dans le bâtiment ; glisser sur le côté fait tourner le mur
+  let elan = 0, dernierCran = 0;
   addEventListener('wheel', e => {
-    if (ouvert || !pret) return;
+    if (occupe() || !pret || lecture) return;
     e.preventDefault();
-    vit += (e.deltaY + e.deltaX) * .00008;
-    vit = THREE.MathUtils.clamp(vit, -.07, .07);
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { if (salle === 2 && atelier) atelier.glisser(-e.deltaX * .6); else vit = THREE.MathUtils.clamp(vit + e.deltaX * .00008, -.07, .07); return; }
+    const t = performance.now(); if (t - dernierCran > 260) elan = 0; dernierCran = t;
+    if (enRoute || t < repos) return;
+    elan += e.deltaY; if (Math.abs(elan) > 90) { avancer(elan > 0 ? 1 : -1); elan = 0; }
   }, { passive: false });
+
+  /* d'une salle à l'autre */
+  let atelier = null, traversee2 = null, atelierPret = null;
+  const occupe = () => ouvert || (atelier && atelier.ouvert);
+  let plateau = null, traversee = null, avancee = 0, salle = 0, enRoute = false, repos = 0, minuteur = 0;
+  let etape = '', imageF = 0, voile = 0, nuit = 1, noirDe = 0, part = 0, dansPlateau = false;   // état du passage
+  const oeilT = new THREE.Vector3(), viseT = new THREE.Vector3(), posM = new THREE.Vector3();
+  const HASH = ['', '#reels', '#graphisme', '#communication'], avancer = d => aller(Math.max(0, Math.min(3, salle + d)));
+  let bureau = null, bureauPret = null;
+  function chargerBureau() {
+    if (!bureauPret) { bureauPret = import('./bureau.js').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
+    return bureauPret;
+  }
+  // l'atelier est lourd : on ne le charge que lorsqu'on approche
+  function chargerAtelier() {
+    if (!atelierPret) {
+      atelierPret = import('./atelier.js').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, projets: P, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp,
+        fiche: { montrer(p, fin) { remplirFiche(p, false); $('#fermer').firstChild.textContent = 'Reposer sur le ruban '; $('#graphisme').classList.remove('vu'); surFermeture = fin; montrerFiche(); }, cacher: cacherFiche, fini() { if (salle === 2 && !enRoute) $('#graphisme').classList.add('vu'); canvas.focus && canvas.focus(); } } }))
+        .then(a => { atelier = a; taille(); if (window.__labo) window.__labo.atelier = a; });
+      atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
+      import('./traversee.js').then(m => m.creerTraversee({ THREE, APP, suite: '2' })).then(p => { traversee2 = p; taille(); if (window.__labo) window.__labo.traversee2 = p; }).catch(err => console.warn('deuxième traversée indisponible', err));
+    }
+    return atelierPret;
+  }
+  async function aller(n) {
+    if (enRoute || n === salle || occupe() || !pret) return;
+    const de = salle, sens = n > de ? 1 : 0, c2 = de + n === 3 && de * n > 0, proche = Math.abs(n - de) === 1 && de + n < 5; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
+    try { await plateauPret; if (n === 2) await chargerAtelier(); if (n === 3) await chargerBureau(); } catch (err) { console.warn('salle indisponible', err); enRoute = false; return; }
+    salle = n; document.body.classList.toggle('en-salle', !!n); document.body.classList.toggle('en-graph', n === 2); clearTimeout(minuteur);
+    $('#accueil').classList.toggle('cache', !!n); $('#reels').classList.remove('vu', 'fenetres'); $('#graphisme').classList.remove('vu'); $('#communication').classList.remove('vu');
+    [['#btnAccueil', 0], ['#btnReels', 1], ['#btnGraph', 2], ['#btnBureau', 3]].forEach(([b, i]) => { if (i === n) $(b).setAttribute('aria-current', 'page'); else $(b).removeAttribute('aria-current'); });
+    try { history.replaceState(null, '', n ? HASH[n] : location.pathname + location.search); } catch {}
+    if (n) videos.forEach(v => v.pause()); if (n === 1) plateau.entrer(); else if (de === 1) plateau.sortir();
+    if (de === 2) await atelier.calmer(); if (de === 3) bureau.sortir(); if (n === 3) bureau.entrer();
+    // la vraie traversée ; si la vidéo ne part pas (téléphone en économie d'énergie…), un simple passage au noir
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, film = proche ? (c2 ? traversee2 : traversee) : null;
+    imageF = sens ? 0 : 1e3; voile = 0; plateau.regarder(); if (film && !calme) etape = (sens ? 'aller' : 'retour') + (c2 ? '2' : '');
+    try {
+      if (calme || !film) throw new Error('sans film');
+      await film.jouer(sens, (f, debut) => { imageF = f; voile = Math.min(1, debut); });
+      // la vidéo reste sur sa dernière image pendant que l'image fixe, plus fine, la remplace
+      const o = { v: 1 }; etape = 'pose' + (c2 ? '2' : ''); await gsap.to(o, { v: 0, duration: .5, ease: 'none', onUpdate: () => { voile = o.v; } });
+    } catch (err) {
+      const o = { v: 1 }; etape = 'noir'; noirDe = de; voile = 0;
+      await gsap.to(o, { v: 0, duration: .5, onUpdate: () => { nuit = o.v; } }); noirDe = n;
+      await gsap.to(o, { v: 1, duration: .8, onUpdate: () => { nuit = o.v; } });
+    }
+    etape = ''; avancee = n; nuit = 1; voile = 0; plateau.regarder(); enRoute = false; repos = performance.now() + 500;
+    if (!n) videos.forEach(v => v.play().catch(() => {}));
+    if (n === 1) { traversee && traversee.preparerRetour(); $('#reels').classList.add('vu'); minuteur = setTimeout(() => $('#reels').classList.add('fenetres'), 2000); chargerAtelier().catch(() => {}); }
+    if (n === 2) { traversee2 && traversee2.preparerRetour(); atelier.entrer(); $('#graphisme').classList.add('vu'); chargerBureau().catch(() => {}); }
+    if (n === 3) $('#communication').classList.add('vu');
+  }
+  $('#btnAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = $('#avancer2').onclick = () => aller(2); $('#avancer').onclick = () => aller(1); $('#btnBureau').onclick = $('#avancer3').onclick = () => aller(3);
+  apresLecture = () => { if (salle === 1) { plateau.entrer(); canvas.focus && canvas.focus(); } };
+  function lireEcran(k) { plateau.sortir(); lire(k); }
+  // les deux fenêtres : une vidéo qui tourne, son nom et son minutage
+  const videosPage = {};
+  for (const k of ['basic', 'avance']) {
+    const b = $('#fenetre-' + k), R_ = REELS[k], v = b.querySelector('video'); videosPage[k] = v; v.muted = true; v.src = R_.boucle;
+    b.querySelector('.fenetre-nom').textContent = R_.titre; b.querySelector('.fenetre-nb').textContent = `${R_.videos.length} vidéos`;
+    b.setAttribute('aria-label', `Réels ${R_.titre.toLowerCase()} : regarder les ${R_.videos.length} vidéos`);
+    b.onclick = () => lireEcran(k); b.onpointerenter = b.onfocus = () => plateau && plateau.survoler(k);
+    const tc = b.querySelector('.fenetre-temps'), nn = x => String(Math.floor(x)).padStart(2, '0');
+    v.ontimeupdate = () => { tc.textContent = `${nn(v.currentTime / 60)}:${nn(v.currentTime % 60)}:${nn(v.currentTime % 1 * 25)}`; };
+  }
   canvas.addEventListener('pointerdown', e => {
+    if (atelier && atelier.ouvert) { atelier.fermer(); return; }
     if (ouvert) { fermer(); return; }   // toucher la scène autour du panneau ouvert le remet au mur
-    tire = { x: e.clientX, y: e.clientY, t: performance.now() }; deplace = 0;
+    tire = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; deplace = 0;
     canvas.setPointerCapture(e.pointerId); canvas.classList.add('tire');
   });
   canvas.addEventListener('pointermove', e => {
@@ -296,17 +394,21 @@ function scene3d() {
     if (!tire || !pret) return;
     const dx = e.clientX - tire.x, dy = e.clientY - tire.y; tire.x = e.clientX; tire.y = e.clientY;
     deplace += Math.abs(dx) + Math.abs(dy);
-    // sur téléphone, glisser vers le haut ou le bas fait aussi tourner le mur (comme un défilement)
-    const m_ = MOBILE && Math.abs(dy) > Math.abs(dx) ? -dy * .8 : -dx;
-    const d = m_ * (MOBILE ? .0044 : .0030);
+    if (salle === 2 && !enRoute && atelier) { if (e.pointerType !== 'mouse' || deplace > 6) atelier.glisser(dx); return; }
+    if (salle || enRoute) return;
+    const d = -dx * (MOBILE ? .0044 : .0030);
     rot += d; vit = d * .9;
   });
   const lacher = e => {
     if (!tire) return;
     canvas.classList.remove('tire');
-    const clic = deplace < (MOBILE ? 14 : 7);
+    const clic = deplace < (MOBILE ? 14 : 7), gx = e.clientX - tire.x0, gy = e.clientY - tire.y0;
     tire = null;
-    if (clic && pret && !ouvert) {
+    // glisser vers le haut : on avance ; vers le bas : on revient
+    if (!clic && pret && Math.abs(gy) > 60 && Math.abs(gy) > Math.abs(gx) * 1.4) { avancer(gy < 0 ? 1 : -1); return; }
+    if (salle === 2 && clic && !enRoute && !occupe()) { pointeur.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); const z = atelier.viser(pointeur); if (z) { montrerEtiquette(null); canvas.classList.remove('survol'); atelier.ouvrir(z); } return; }
+    if (salle) return;
+    if (clic && pret && !ouvert && !enRoute) {
       pointeur.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       const m = viser(); if (m) ouvrir(m);
     }
@@ -315,7 +417,10 @@ function scene3d() {
   canvas.addEventListener('pointercancel', () => { tire = null; canvas.classList.remove('tire'); });
   canvas.addEventListener('pointerleave', () => { if (!tire) pointeur.set(9, 9); });
   addEventListener('keydown', e => {
-    if (ouvert || !pret) return;
+    if (occupe() || !pret || lecture) return;
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') avancer(1);
+    if (e.key === 'ArrowUp' || e.key === 'PageUp') avancer(-1);
+    if (salle === 2 && atelier) { if (e.key === 'ArrowLeft') atelier.glisser(40); if (e.key === 'ArrowRight') atelier.glisser(-40); return; }
     if (e.key === 'ArrowLeft') vit -= .02;
     if (e.key === 'ArrowRight') vit += .02;
   });
@@ -354,7 +459,7 @@ function scene3d() {
     $('#accueil').classList.add('cache');
 
     // la fiche
-    remplirFiche(p, false);
+    remplirFiche(p, false); $('#fermer').firstChild.textContent = 'Remettre au mur ';
     const act = $('#ficheActions');
     if (estVideo(p)) {
       if (MOBILE) {
@@ -426,8 +531,14 @@ function scene3d() {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     renderer.getDrawingBufferSize(ecran.uRes.value);
     ecran.uAsp.value = camera.aspect / RAPPORT;
+    if (plateau) { plateau.taille(innerWidth, innerHeight, renderer.getPixelRatio()); }
+    if (traversee) traversee.taille(camera.aspect);
+    if (traversee2) traversee2.taille(camera.aspect);
+    if (atelier) atelier.taille(innerWidth, innerHeight);
+    if (bureau) bureau.taille(innerWidth, innerHeight, renderer.getPixelRatio());
   }
   addEventListener('resize', taille); taille();
+  let plateauPret = new Promise(() => {});
 
   // trajectoire de l'intro : la caméra plonge dans le tunnel puis se pose face au λ
   camera.position.copy(CAM); camera.lookAt(VISE);
@@ -444,9 +555,13 @@ function scene3d() {
     mur.rotation.y = rot + spin;
 
     // survol
-    if (pret && !ouvert && !tire && !MOBILE) {
+    if (pret && !salle && !enRoute && !ouvert && !tire && !MOBILE) {
       const m = viser();
       if (m !== survole) { survole = m; montrerEtiquette(m); canvas.classList.toggle('survol', !!m); }
+    }
+    if (salle === 2 && atelier && !enRoute) {
+      atelier.tenu = !!tire;
+      if (!MOBILE && !atelier.ouvert && !tire) { if (pointeur.x < 5) atelier.suivre(pointeur.x); const z = atelier.viser(pointeur); atelier.choisir(z); canvas.classList.toggle('survol', !!z); if (z !== survole) { survole = z; montrerEtiquette(z && { userData: { p: z.p } }); } }
     }
     const e = intro_e();
     for (const m of panneaux) {
@@ -454,7 +569,13 @@ function scene3d() {
       const u = m.userData;
       u.avance += ((m === survole ? 1 : 0) - u.avance) * Math.min(1, dt * 10);
       placer(m, e);
-      const c = (.8 + .2 * u.avance) * sombre.v;
+      let c = (.8 + .2 * u.avance) * sombre.v * nuit, o = 1;
+      if (part > 0) {          // pendant la traversée, les panneaux devant l'ouverture s'effacent pour laisser passer
+        m.getWorldPosition(posM); const devant = posM.z < 0 ? 1 - Math.min(1, Math.max(0, (Math.abs(posM.x) - 3.4) / 1.2)) : 0;
+        o = 1 - devant * Math.min(1, Math.max(0, (part - .10) / .16)); o *= 1 - Math.min(1, Math.max(0, (part - .50) / .10));
+      }
+      if (m.material.userData.lumF) m.material.userData.lumF.value = 1 - Math.min(1, part / .08);
+      m.visible = o > .01; m.material.opacity = o; if (m.material.transparent !== o < 1) { m.material.transparent = o < 1; m.material.needsUpdate = true; }
       m.material.color.setScalar(c);
     }
 
@@ -465,12 +586,44 @@ function scene3d() {
 
     // les couches : ciel et panneaux en 3D, décor et λ rendus dans Blender
     renderer.clear();
+    // où en est la caméra : grande salle, traversée filmée, ou plateau
+    const lieu = etape === 'noir' ? noirDe : etape.startsWith('pose') ? salle : etape ? -1 : avancee;
+    if (etape === 'aller2' || etape === 'retour2') {          // entre le plateau et l'atelier
+      const g = Math.min(imageF, traversee2.N - 1); traversee2.pose(g, oeilT, viseT); part = 1; traversee2.u.uAlpha.value = voile;
+      if (voile < 1) { if (etape === 'aller2') plateau.decor(renderer, coucheCam, 1, 1); else atelier.dessiner(renderer, coucheCam, 1, dt, t); }
+      if (voile > 0) renderer.render(traversee2.fond, coucheCam);
+      if (oeilT.z > -5) { plateau.regarder(oeilT, viseT); plateau.points3D(renderer, etape === 'retour2' && g < 34, dt, t, 1); }
+      qualite(dt); requestAnimationFrame(image); return;
+    }
+    if (lieu === 3) { part = 1; bureau.dessiner(renderer, coucheCam, nuit, dt, t); qualite(dt); requestAnimationFrame(image); return; }
+    if (lieu === 2) {
+      part = 1; atelier.dessiner(renderer, coucheCam, nuit, dt, t);
+      if (voile > 0 && traversee2) { traversee2.u.uAlpha.value = voile; renderer.render(traversee2.fond, coucheCam); }
+      qualite(dt); requestAnimationFrame(image); return;
+    }
+    const tv = etape.endsWith('2') ? traversee2 : traversee;
+    const f = etape === 'aller' || etape === 'retour' ? imageF : 0, film = voile > 0 && tv && etape !== 'noir', chezReels = lieu === 1 ? 1 : 0;
+    if (traversee && (etape === 'aller' || etape === 'retour')) {
+      const g = Math.min(f, traversee.N - 1); traversee.pose(g, oeilT, viseT); camera.position.copy(oeilT); camera.lookAt(viseT); part = g / (traversee.N - 1);
+      if (plateau) { oeilT.z -= traversee.C.decalage; viseT.z -= traversee.C.decalage; plateau.regarder(oeilT, viseT); dansPlateau = oeilT.z < 8.6; }
+    } else { camera.position.copy(CAM); camera.lookAt(VISE); part = chezReels ? 1 : 0; dansPlateau = !!chezReels; if (plateau) plateau.regarder(); }
+    coucheFond.userData.u.uForce.value = coucheLambda.userData.u.uForce.value = nuit;
+    const formes = etape === 'retour' ? false : etape === 'aller' ? part > .78 : !!chezReels;
+    if (film) { tv.u.uAlpha.value = voile; }
+    if (plateau && (chezReels || (film && voile >= 1 && dansPlateau) || (etape === 'retour' && dansPlateau))) {
+      if (voile < 1) plateau.decor(renderer, coucheCam, 1, nuit);
+      if (film) renderer.render(tv.fond, coucheCam);
+      plateau.points3D(renderer, formes, dt, t, nuit);
+      qualite(dt); requestAnimationFrame(image); return;
+    }
     camera.layers.set(0);
     if (CIEL) renderer.render(cielScene, camera);
-    renderer.render(coucheFond, coucheCam);
+    if (!film || voile < 1) renderer.render(coucheFond, coucheCam);
+    if (film) renderer.render(tv.fond, coucheCam);
     renderer.clearDepth();
     renderer.render(scene, camera);
-    renderer.render(coucheLambda, coucheCam);
+    if (!film || voile < 1) renderer.render(coucheLambda, coucheCam);
+    if (film) renderer.render(tv.devant, coucheCam);
     camera.layers.set(1);
     renderer.render(scene, camera);
     qualite(dt);
@@ -510,10 +663,15 @@ function scene3d() {
       vv.v.play().catch(() => {});
     }
     $('#chargement').classList.add('fini');
+    manager.onLoad = () => {};
+    // la salle suivante se charge pendant qu'on regarde celle-ci
+    plateauPret = import('./plateau.js').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(p => { plateau = p; taille(); if (window.__labo) window.__labo.plateau = p; });
+    plateauPret.catch(() => {});
+    import('./traversee.js').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
       e: 1, duration: 4.2, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },
-      onComplete: () => { intro = 1; pret = true; }
+      onComplete: () => { intro = 1; pret = true; const i = HASH.indexOf(location.hash); if (i > 0) aller(i); }
     });
     // un clic ou un défilement pendant l'intro l'accélère
     const presser = () => tl.timeScale(3.5);
@@ -521,6 +679,6 @@ function scene3d() {
     addEventListener('wheel', presser, { once: true, passive: true });
     setTimeout(() => $('#accueil').classList.remove('cache'), 2600);
   };
-  if (location.search.includes('debug')) (gsap.ticker.lagSmoothing(0), window.__labo = { camera, scene, renderer, ciel, panneaux, videos, particules, allume });
+  if (location.search.includes('debug')) (gsap.ticker.lagSmoothing(0), window.__labo = { camera, scene, renderer, ciel, panneaux, videos, particules, allume, aller, get avancee() { return avancee; }, set avancee(v) { avancee = v; }, get etat() { return { etape, imageF, voile, part, dansPlateau, salle, enRoute }; } });
   requestAnimationFrame(image);
 }

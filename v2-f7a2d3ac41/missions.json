@@ -1,0 +1,8 @@
+{
+  "communication": [
+    { "nom": "Session DA", "objet": "session" },
+    { "nom": "Guide sur les bonnes pratiques", "objet": "guide" },
+    { "nom": "Captation", "objet": "captation" }
+  ],
+  "management": { "nom": "Management", "objet": "carnet" }
+}

@@ -1,0 +1,10 @@
+{
+  "basic": { "titre": "Basic", "description": "", "boucle": "medias/reels/boucle-basic.mp4", "videos": [
+    { "titre": "Le garage", "pour": "Garçon Printemps", "media": "medias/reels/garage.mp4", "affiche": "medias/reels/garage.webp" },
+    { "titre": "Aux Trois Baudets", "pour": "Garçon Printemps", "media": "medias/reels/baudets.mp4", "affiche": "medias/reels/baudets.webp" },
+    { "titre": "Actrice", "pour": "Leila", "media": "medias/actrice-reel.mp4", "affiche": "medias/reels/actrice.webp" } ] },
+  "avance": { "titre": "Avancé", "description": "", "boucle": "medias/reels/boucle-avance.mp4", "videos": [
+    { "titre": "Le canapé", "pour": "Garçon Printemps", "media": "medias/reels/canape.mp4", "affiche": "medias/reels/canape.webp" },
+    { "titre": "La machine à laver", "pour": "Garçon Printemps", "media": "medias/reels/machine.mp4", "affiche": "medias/reels/machine.webp" },
+    { "titre": "L’accordéon", "pour": "Garçon Printemps", "media": "medias/reels/accordeon.mp4", "affiche": "medias/reels/accordeon.webp" } ] }
+}
