@@ -4,9 +4,16 @@
 :root { --bg: #0817A4; --line: #001264; --sel: #3A5BB0; --sky: #7DB4FF; --size: clamp(14px, min(1.35vw, 2.05vh), 30px); --pad: clamp(14px, min(2.4vw, 3vh), 40px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; min-height: 100%; background: var(--bg); color: #fff; }
+html, body { margin: 0; min-height: 100%; color: #fff; }
+html { background: var(--bg); }
 body { min-height: 100dvh; display: flex; flex-direction: column; font: 400 var(--size)/1.6 "JetBrains Mono", monospace; font-variant-ligatures: none; -webkit-text-size-adjust: 100%; }
 ::selection { background: var(--sel); color: #fff; }
+
+/* le logo, derrière tout, tourne sur son axe */
+#logo { position: fixed; inset: 0; z-index: -1; display: grid; place-items: center; perspective: 1400px; opacity: .12; pointer-events: none; }
+#logo svg { height: 82vh; max-width: 80vw; fill: #fff; animation: logo 16s linear infinite; will-change: transform; }
+@keyframes logo { to { transform: rotateY(360deg); } }
+@media (prefers-reduced-motion: reduce) { #logo svg { animation: none; } }
 
 #screen { flex: 1; padding: calc(var(--pad) * .7) 0; }
 #idle { margin: 0; padding: 0 var(--pad); }
@@ -135,7 +142,7 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .phone:not(.empty) #stage section:not(.page), .phone.empty #stage section[data-piste] { display: none; }
 .phone #coach { position: static; order: 0; padding: .45em var(--pad); min-height: 44px; line-height: 1.3; }
 
-#pad { display: flex; flex-direction: column; background: var(--line); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pad { display: flex; flex-direction: column; background: rgb(0 18 100 / .5); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #pad button { font: inherit; color: inherit; background: none; border: 1px solid var(--sel); border-radius: 0; padding: 0 .7em; min-height: 42px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 #pad button:active { background: var(--sel); }
 .phone #song { flex: none; margin-bottom: 6px; font-size: 14px; }
@@ -191,7 +198,9 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .setting div { display: flex; align-items: center; gap: 10px; }
 @media (max-height: 500px) { .phone { height: auto; overflow: auto; } #home { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 660px) and (min-height: 501px) {
-  .phone #track { height: 42vh; }
+  .phone #track { height: 42vh; overflow-y: auto; }
+  .phone .setting { flex: none; padding: 0 4px; line-height: 1.2; }
+  .phone .setting input[type=range] { height: 32px; }
   .phone #track.notes { height: calc(100dvh - 130px); }
   .phone #track.notes ~ #big { display: none; }
   .phone #screen { flex: 1 1 0; }
