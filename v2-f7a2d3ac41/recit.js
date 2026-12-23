@@ -63,6 +63,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
   /* la page : phrases, compteur, travaux */
   temps.forEach(e => e.querySelectorAll('[data-mots]').forEach(h => { let i = 0; h.innerHTML = h.textContent.trim().split(/\s+/).map(m => `<span class="mot" style="--i:${i++}">${esc(m)}</span>`).join(' '); }));
   $('#travaux').innerHTML = ['basic', 'avance'].map(k => `<div class="rang"><h3>${esc(REELS[k].titre)}</h3><div class="rang-vues">${REELS[k].videos.map((v, i) => `<button type="button" data-k="${k}" data-v="${i}" aria-label="Regarder ${esc(v.titre)}, ${esc(v.pour)}"><video muted loop playsinline preload="none" poster="${esc(v.affiche)}" data-src="${esc(v.apercu)}"></video><span>${esc(v.titre)}</span></button>`).join('')}</div></div>`).join('');
+  let mesure = 0;
   const vues = [...R.querySelectorAll('#travaux video')], etapesDe = [...R.querySelectorAll('.chemin span')];
   $('#travaux').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { son.pause(); vues.forEach(v => v.pause()); lire(b.dataset.k, +b.dataset.v); } });
   const jouerVues = oui => vues.forEach(v => { if (oui) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); });
@@ -89,7 +90,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
     entrer() { dedans = true; n = 0; p = 0; trajet = null; seul = true; attente = -.6; u0 = 0; montrer(); },
     sortir() { if (!dedans) return; dedans = false; son.pause(); montrer(); return new Promise(o => setTimeout(o, 420)); },
     reprendre() { if (dedans && n === TRAVAUX) jouerVues(true); },
-    taille(l, h) { L = l; H = h; asp = l / h; tel = asp < 1; },
+    taille(l, h) { L = l; H = h; asp = l / h; tel = asp < 1; if (tel && mesure) { mesure = 0; etapesDe.forEach(e => { e.firstElementChild.style.cssText = ''; }); } },
     dessiner(renderer, dt, t, bloque) {
       dt = Math.min(dt, .1); vie += ((dedans ? 1 : 0) - vie) * (1 - Math.exp(-dt * (dedans ? 2.4 : 9))); if (vie < .004 && !dedans) return;
       if (trajet) { trajet.t += dt / trajet.d; const e = borne(trajet.t), k = e < .5 ? 2 * e * e : 1 - (2 - 2 * e) ** 2 / 2; p = mel(trajet.de, trajet.a, k); if (e >= 1) { p = trajet.a; trajet = null; } }
@@ -107,7 +108,11 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
       // le compteur suit le bout de la ligne
       const vu = lis((p - .72) / .2) * (1 - lis((p - 3.1) / .25)) * vie; compteur.style.opacity = vu; compteur.style.visibility = vu > .01 ? 'visible' : 'hidden';
       if (vu > .01) { if (p >= 3) u0 += dt; else u0 = 0; const e = p <= 1.05 ? 0 : p < 2 ? 1.6 * (p - 1.05) / .95 : 1.6 + 2.5 * lis(Math.min(1, p - 2)), v = p <= 1.05 ? 0 : Math.round(10 ** e * (1 + u0 * .035)); compteur.firstElementChild.textContent = nb.format(v); compteur.lastElementChild.textContent = v > 1 ? 'streams' : 'stream'; compteur.style.transform = `translate(${(q[0] + 1) / 2 * L}px,${(1 - q[1]) / 2 * H - (tel ? 64 * lis((p - 1.4) / .3) * (1 - lis((p - 2.2) / .6)) : 0)}px) translate(-100%,-100%)`; }
-      if (p > 5.2 && p < 6.8) etapesDe.forEach((e, j) => { const g = auPoint(tel ? .06 + j * .29 : .045 + j * .25 + .006); e.style.transform = `translate(${(g[0] + 1) / 2 * L}px,${(1 - g[1]) / 2 * H}px)`; e.style.setProperty('--v', lis((p - 5.35 - j * .14) / .16) * (1 - lis((p - 6.05) / .15))); });
+      if (p > 5.2 && p < 6.8 && !tel && mesure !== L) {        // chaque phrase tient sur sa marche, sans toucher la montée suivante
+        mesure = L; const mots = etapesDe.map(e => e.firstElementChild); mots.forEach(b => { b.style.fontSize = ''; b.style.whiteSpace = 'nowrap'; b.style.maxWidth = 'none'; });
+        const place = L * 1.05 * (.206 - .009 - .012), k = Math.min(1, ...mots.map(b => place / b.offsetWidth)); if (k < 1) mots.forEach(b => { b.style.fontSize = k.toFixed(3) + 'em'; });
+      }
+      if (p > 5.2 && p < 6.8) etapesDe.forEach((e, j) => { const g = auPoint(tel ? .06 + j * .29 : j ? .031 + j * .25 : .051); e.style.transform = `translate(${(g[0] + 1) / 2 * L}px,${(1 - g[1]) / 2 * H}px)`; e.style.setProperty('--v', lis((p - 5.35 - j * .14) / .16) * (1 - lis((p - 6.05) / .15))); });
       if (!son.paused) son.volume = borne(son.volume + (entre(VOLUME) - son.volume) * Math.min(1, dt * 3));
     }
   };
