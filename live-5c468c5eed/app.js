@@ -542,7 +542,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   // un son ajouté arrive vide : c'est à la personne de dessiner
   const notesId = (a) => M.choix[a.id][2];
-  const isBlank = (g) => !!g && g.cells.every((row) => row.every((c) => c.every((x) => x === '~')));
+  const isBlank = (g) => !!g && g.cells.every((row) => row.every((c) => !c.length));
   function emptySound(a) {
     state.g[notesId(a)] = { bars: 1, steps: 16, cells: [Array.from({ length: 16 }, () => [])] };
     if (a.id === 'arp') state.v.vitesse = M.valeurs.vitesse.findIndex(([, nom]) => nom === 'posée'); // on entend ce qu'on dessine
@@ -1100,10 +1100,35 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   const rowsOf = (piste) => {
     const conf = M.grilles[piste], names = M.gammes[state.gamme].pas.map((n) => NOTES[(M.bases[state.cle].demi + n) % 12]);
     if (conf.lignes) return conf.lignes.map(([tok, val, nom]) => ({ tok, val, nom }));
-    const rows = conf.degres.map((d) => ({ tok: conf.valeur, val: d, nom: conf.noms?.(d) ?? names[((d % 7) + 7) % 7] }));
-    return conf.tenue ? [...rows, { tok: conf.valeur, val: '~', nom: 'silence' }] : rows;
+    return conf.degres.map((d) => ({ tok: conf.valeur, val: d, nom: conf.noms?.(d) ?? names[((d % 7) + 7) % 7] }));
   };
   const trackOf = (id) => Object.keys(M.grilles).find((p) => rowsOf(p).some((r) => r.tok === id));
+
+  // basse et mélodie : une case = une note courte ; '_' prolonge la note d'avant
+  // (les notes toutes prêtes en ont besoin), une case vide = silence
+  const lone = (row) => { // un '_' sans note avant lui ne veut rien dire
+    row.forEach((c, i) => { if (c[0] === '_' && !row[i - 1]?.length) row[i] = []; });
+    return row;
+  };
+  const spans = (row) => row.flatMap((c, at) => {
+    if (!c.length || c[0] === '_') return [];
+    let end = at + 1;
+    while (row[end]?.[0] === '_') end++;
+    return [{ at, end, val: c[0] }];
+  });
+  function fromSpans(list, steps) {
+    const row = Array.from({ length: steps }, () => []);
+    for (const { at, end, val } of list) for (let i = at; i < Math.min(end, steps); i++) row[i] = [i === at ? val : '_'];
+    return row;
+  }
+  // anciens morceaux : une note durait jusqu'à la suivante, '~' l'arrêtait
+  const fromHeld = (row) => {
+    let on = false;
+    return row.map((c) => {
+      if (c.length) on = c[0] !== '~';
+      return c.length ? (on ? c : []) : on ? ['_'] : [];
+    });
+  };
 
   // lit une valeur du code et en fait une grille
   const parsed = new Map();
@@ -1122,11 +1147,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       const steps = conf.lignes ? (!fits(16) && fits(32) ? 32 : 16) : [...(conf.tenue ? [16] : conf.pas), 24, 32].find(fits) ?? 16;
       const cells = Array.from({ length: bars }, () => Array.from({ length: steps }, () => []));
       for (let b = 0; b < bars; b++) {
-        const starts = new Set(cycles[b].map((e) => Math.round(e.at * steps)));
-        for (const e of cycles[b]) {
-          const cell = cells[b][Math.min(steps - 1, Math.round(e.at * steps))], end = Math.round(e.end * steps);
+        if (conf.tenue) cells[b] = fromSpans(cycles[b].map((e) => { const at = Math.min(steps - 1, Math.round(e.at * steps)); return { at, end: Math.max(at + 1, Math.round(e.end * steps)), val: e.val }; }), steps);
+        else for (const e of cycles[b]) {
+          const cell = cells[b][Math.min(steps - 1, Math.round(e.at * steps))];
           if (!cell.includes(e.val)) cell.push(e.val);
-          if (conf.tenue && end < steps && !starts.has(end)) cells[b][end].push('~');
         }
       }
       parsed.set(text, { bars, steps, cells });
@@ -1142,8 +1166,14 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       if (!at.length) return '~';
       if (hold) {
         const long = (v, n) => (n > 1 ? `${v}@${n}` : `${v}`);
-        const out = at.map((i, k) => long(row[i][0], (at[k + 1] ?? steps) - i));
-        return (at[0] ? [long('~', at[0]), ...out] : out).join(' ');
+        const out = [], notes = spans(row);
+        let pos = 0;
+        for (const { at: from, end, val } of [...notes, { at: steps }]) {
+          if (from > pos) out.push(long('~', from - pos));
+          if (end) out.push(long(val, end - from));
+          pos = end;
+        }
+        return out.join(' ');
       }
       const g = at.reduce(gcd, steps);
       return row.filter((_, i) => i % g === 0).map((c) => (c.length > 1 ? `[${c.join(',')}]` : c[0] ?? '~')).join(' ');
@@ -1151,9 +1181,13 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const bars = cells.map(write);
     return bars.every((b) => b === bars[0]) ? `"${bars[0]}"` : `"<${bars.map((b) => `[${b}]`).join(' ')}>"`;
   }
-  const resize = (g, bars, steps) => ({
+  const resize = (g, bars, steps, tenue) => ({
     bars, steps,
     cells: Array.from({ length: bars }, (_, b) => {
+      if (tenue) { // on garde la durée des notes
+        const to = (x) => (x * steps) / g.steps;
+        return fromSpans(spans(g.cells[b % g.bars]).map((n) => ({ at: Math.floor(to(n.at)), end: Math.max(Math.floor(to(n.at)) + 1, Math.round(to(n.end))), val: n.val })), steps);
+      }
       const row = Array.from({ length: steps }, () => []);
       g.cells[b % g.bars].forEach((c, i) => { for (const v of c) { const to = row[Math.floor((i * steps) / g.steps)]; if (!to.includes(v)) to.push(v); } });
       return row;
@@ -1163,7 +1197,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   function view() {
     const ids = [...new Set(rowsOf(open).map((r) => r.tok))], grids = ids.map((id) => { const g = gridOf(id); return state.off[id] ? { bars: 1, steps: 16, cells: [Array.from({ length: 16 }, () => [])] } : g; });
     const bars = Math.max(...grids.map((g) => g.bars)), steps = Math.max(...grids.map((g) => g.steps));
-    return { ids, bars, steps, grids: Object.fromEntries(ids.map((id, i) => [id, resize(grids[i], bars, steps)])) };
+    return { ids, bars, steps, grids: Object.fromEntries(ids.map((id, i) => [id, resize(grids[i], bars, steps, M.grilles[open].tenue)])) };
   }
   // modifie la grille ouverte ; seules les valeurs touchées sont réécrites
   function edit(fn, record = true) {
@@ -1174,6 +1208,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     for (const id of v.ids) {
       const g = v.grids[id];
       if (conf.tenue || conf.seule) for (const row of g.cells) for (let i = 0; i < row.length; i++) row[i] = row[i].slice(-1);
+      if (conf.tenue) g.cells.forEach(lone);
       if (JSON.stringify(g) !== JSON.stringify(old[id])) { state.g[id] = g; delete state.off[id]; done('change'); }
     }
   }
@@ -1238,24 +1273,24 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       return d;
     };
     const eachRow = (fn) => (g) => { for (const id of g.ids) g.grids[id].cells[bar] = fn(g.grids[id].cells[bar], id); };
-    const vals = rows.filter((r) => r.val !== '~').map((r) => r.val);
-    const shift = (d) => go(eachRow((row) => row.map((c) => c.map((x) => (x === '~' ? x : vals[(vals.indexOf(x) - d + vals.length) % vals.length])))));
+    const vals = rows.map((r) => r.val);
+    const shift = (d) => go(eachRow((row) => row.map((c) => c.map((x) => (x === '_' ? x : vals[(vals.indexOf(x) - d + vals.length) % vals.length])))));
     const items = [
       ...Array.from({ length: v.bars }, (_, i) => button(String(i + 1), () => { bar = i; refreshEditor(); }, { on: i === bar, help: `montre la mesure ${i + 1}` })),
     ];
     if (v.bars < 4) items.push(button('+', () => { edit((g) => { for (const id of g.ids) { g.grids[id].cells.push(structuredClone(g.grids[id].cells[bar])); g.grids[id].bars++; } }); bar = v.bars; commit(); }, { help: 'ajoute une mesure, copie de celle-ci' }));
     if (v.bars > 1) items.push(button('−', go((g) => { for (const id of g.ids) { g.grids[id].cells.splice(bar, 1); g.grids[id].bars--; } }), { help: 'retire cette mesure' }));
     const top = [line('mesure', ...items)];
-    if (!simple && conf.pas.length > 1) top.push(line('pas', ...conf.pas.map((n) => button(String(n), go((g) => { for (const id of g.ids) g.grids[id] = resize(g.grids[id], g.bars, n); }), { on: n === v.steps, help: 'nombre de cases par mesure' }))));
+    if (!simple && conf.pas.length > 1) top.push(line('pas', ...conf.pas.map((n) => button(String(n), go((g) => { for (const id of g.ids) g.grids[id] = resize(g.grids[id], g.bars, n, conf.tenue); }), { on: n === v.steps, help: 'nombre de cases par mesure' }))));
     const move = simple ? [] : [
       button('←', go(eachRow((r) => [...r.slice(1), r[0]])), { help: 'décale vers la gauche' }),
       button('→', go(eachRow((r) => [r.at(-1), ...r.slice(0, -1)])), { help: 'décale vers la droite' }),
     ];
     if (!conf.lignes) move.push(button(simple ? 'monte' : '↑', shift(1), { help: 'plus aigu' }), button(simple ? 'descend' : '↓', shift(-1), { help: 'plus grave' }));
-    if (!simple) move.push(button('miroir', go(eachRow((r) => [...r].reverse())), { help: 'retourne la mesure' }));
+    if (!simple) move.push(button('miroir', go(eachRow((r) => (conf.tenue ? fromSpans(spans(r).map((n) => ({ ...n, at: r.length - n.end, end: r.length - n.at })), r.length) : [...r].reverse()))), { help: 'retourne la mesure' }));
     move.push(
       button(simple ? 'invente' : 'hasard', go(eachRow((r, id) => {
-        const own = rows.filter((x) => x.tok === id && x.val !== '~').map((x) => x.val), density = conf.tenue ? 0.35 : conf.lignes ? 0.3 : 0.6;
+        const own = rows.filter((x) => x.tok === id).map((x) => x.val), density = conf.tenue ? 0.45 : conf.lignes ? 0.3 : 0.6;
         const out = r.map((_, i) => (Math.random() < density || (i === 0 && conf.tenue) ? [pick(own)] : []));
         return out.some((c) => c.length) ? out : r;
       })), { help: 'invente une mesure' }),
@@ -1275,9 +1310,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       grid.append(Object.assign(document.createElement('span'), { className: 'name' + (piste === 'drums' && sound?.id === r.tok ? ' mine' : ''), textContent: r.nom }));
       let held = null;
       v.grids[r.tok].cells[bar].forEach((c, i) => {
-        if (c.length) held = c[0];
+        if (c[0] !== '_') held = c[0];
         const full = c.includes(r.val), cell = document.createElement('i');
-        cell.className = (full ? 'full' : conf.tenue && held === r.val && r.val !== '~' ? 'hold' : '') + (i % (v.steps % 3 ? 4 : 3) === 0 ? ' beat' : '');
+        cell.className = (full ? 'full' : c[0] === '_' && held === r.val ? 'hold' : '') + (i % (v.steps % 3 ? 4 : 3) === 0 ? ' beat' : '');
         cell.dataset.row = rows.indexOf(r);
         cell.dataset.step = i;
         grid.append(cell);
@@ -1298,7 +1333,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     return [head, makeGrid(), tools];
   }
   function hear({ val }) {
-    if (!playing || !gate || val === '~') return;
+    if (!playing || !gate) return;
     const a = M.ajouts.find((x) => (open === 'drums' ? val === { kick: 'bd', clap: 'cp', charley: 'hh', shaker: 'sh' }[x.id] || (val === 'oh' && x.id === 'charley') : x.id === open));
     const text = valueText(M.choix[a.id][1]).replace(/"/g, ''), base = M.bases[state.cle], pas = M.gammes[state.gamme].pas;
     const note = base.hauteur + (open === 'bassline' ? -3 : 33) + 12 * Math.floor(val / 7) + pas[((val % 7) + 7) % 7];
@@ -1315,6 +1350,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       const cells = v.grids[row.tok].cells[bar], c = cells[step];
       if (add) cells[step] = conf.tenue || conf.seule ? [row.val] : [...new Set([...c, row.val])];
       else cells[step] = c.filter((x) => x !== row.val);
+      if (conf.tenue) for (let i = step + 1; cells[i]?.[0] === '_'; i++) cells[i] = [];
     }, false);
     if (add && (conf.tenue || conf.seule)) for (const o of cell.parentNode.querySelectorAll(`i.full[data-step="${step}"]`)) o.classList.remove('full');
     if (add) hear(row);
@@ -1544,7 +1580,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     let body;
     if (tab === 'notes') body = editorParts(true);
     else if (tab === 'effets') {
-      const first = ['delay', 'echo', 'harmonie', 'octave', 'module', 'trem', 'vowel', 'laser', 'ply', 'crush', 'swing', 'iter'];
+      const first = ['longue', 'delay', 'echo', 'harmonie', 'octave', 'module', 'trem', 'vowel', 'laser', 'ply', 'crush', 'swing', 'iter'];
       const ids = toolsOf(piste).sort((a, b) => (first.indexOf(a) + 99) % 99 - (first.indexOf(b) + 99) % 99), some = allTools ? ids : ids.filter((id, i) => i < 8 || state.mods[piste]?.some((m) => m.id === id));
       body = [el('div', { className: 'effects' }, ...some.map((id) => {
         const o = M.outils[id], b = tap(o.nom, () => toggleTool(piste, id));
@@ -1888,7 +1924,7 @@ ${order.join('\n')}
 
   function pack() {
     return {
-      f: 1, sl: { ...state.sl }, cle: state.cle, gamme: state.gamme,
+      f: 1, h: 1, sl: { ...state.sl }, cle: state.cle, gamme: state.gamme,
       p: state.parts.map((p, i) => {
         const b = bodyOf(i);
         return {
@@ -1916,11 +1952,12 @@ ${order.join('\n')}
     const cells = (id, text, steps) => {
       const piste = trackOf(id), conf = M.grilles[piste], names = rowsOf(piste).filter((r) => r.tok === id).map((r) => r.val);
       const row = String(text).split('.').slice(0, steps).map((c) => {
-        const vals = c.split(',').filter(Boolean).map((x) => (/^-?\d{1,2}$/.test(x) ? +x : x)).filter((x) => names.includes(x) || (!conf.lignes && Number.isInteger(x) && Math.abs(x) <= 14 && (!conf.seule || (x >= 0 && x < 8))));
+        const vals = c.split(',').filter(Boolean).map((x) => (/^-?\d{1,2}$/.test(x) ? +x : x)).filter((x) => names.includes(x) || (conf.tenue && (x === '~' || x === '_')) || (!conf.lignes && Number.isInteger(x) && Math.abs(x) <= 14 && (!conf.seule || (x >= 0 && x < 8))));
         return [...new Set(vals)].slice(0, conf.tenue || conf.seule ? 1 : 12);
       });
       while (row.length < steps) row.push([]);
-      return row;
+      if (!conf.tenue) return row;
+      return d.h === 1 ? lone(row.map((c) => (c[0] === '~' ? [] : c))) : fromHeld(row);
     };
     s.parts = d.p.slice(0, 64).map((raw) => {
       const p = obj(raw), b = blank(), body = { v: b.v, g: {}, mods: {}, out: {}, off: {}, mute: {} };

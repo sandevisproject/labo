@@ -352,7 +352,7 @@ window.MORCEAU = {
   },
 
   // la grille de chaque piste : valeur modifiée, lignes, façon de jouer
-  // tenue : chaque note dure jusqu'à la suivante ; seule : une note à la fois
+  // tenue : une case = une note courte, qui peut être prolongée ; seule : une note à la fois
   grilles: {
     drums: { pas: [16, 32], lignes: [['kick', 'bd', 'kick'], ['clap', 'cp', 'clap'], ['charley', 'hh', 'charley'], ['charley', 'oh', 'ouvert'], ['shaker', 'sh', 'shaker']] },
     bassline: { pas: [8, 16], tenue: true, valeur: 'basse', degres: [7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5] },
@@ -387,6 +387,7 @@ window.MORCEAU = {
     allege: { nom: 'allège', code: '.hpf(#)', v: ['300', '700', '1500'], aide: 'enlève les graves' },
     pan: { nom: 'gauche-droite', code: '.pan(sine.fast(#))', v: ['1', '2', '4', '.25'], aide: 'se promène entre les oreilles' },
     jux: { nom: 'miroir stéréo', code: '.jux(rev)', aide: 'à l’endroit à gauche, à l’envers à droite' },
+    longue: { nom: 'notes longues', code: '.clip(#)', v: ['2', '4', '8', '"<1 4>"'], aide: 'les notes durent plus longtemps', pistes: ['bassline', 'lead'] },
   },
 
   // nom dans le code -> fichiers ; .n(1) joue le deuxième
