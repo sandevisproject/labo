@@ -23,7 +23,7 @@ body { min-height: 100dvh; display: flex; flex-direction: column; font: 400 var(
 .cursor { display: inline-block; width: .6em; height: 1.2em; margin-left: .1em; vertical-align: -.22em; background: #fff; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
-.line { min-height: 1.6em; padding: 0 var(--pad); white-space: pre-wrap; }
+.line { min-height: 1.6em; padding: 0 var(--pad); white-space: pre-wrap; overflow-wrap: anywhere; }
 .line.active { background: var(--line); }
 
 /* encadrés vivants */
@@ -57,7 +57,7 @@ body { min-height: 100dvh; display: flex; flex-direction: column; font: 400 var(
 .grid i.now { border-color: #fff; }
 .grid i:hover { background: var(--sel); }
 .grid i.hold { position: relative; }
-.grid i.hold::after { content: ''; position: absolute; inset: calc(50% - 1.5px) -3px auto -1px; height: 3px; background: #fff; }
+.grid i.hold::after { content: ''; position: absolute; inset: 28% -3px 28% -3px; background: #fff; pointer-events: none; }
 .grid i.full { background: #fff; }
 .grid i.full.now { background: var(--sky); }
 
@@ -268,3 +268,9 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .sheet #library div:last-child { margin-bottom: 0; }
 .parting #song #add-part.first { display: none; }
 .grid .name.mine { background: #fff; color: var(--bg); padding-left: .3em; }
+/* sons à ajouter : deux par ligne ; sons présents : toute la largeur */
+.phone #home { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; max-height: calc(100dvh - 300px); margin-bottom: 4px; flex: none; overflow-y: auto; overscroll-behavior: contain; }
+.phone #home .son.on { grid-column: 1 / -1; }
+.phone #home .son:not(.on) .sound { font-size: 14px; }
+.phone #home .son:not(.on) canvas { display: none; }
+.phone #home .son:not(.on) .name { flex: 1; }

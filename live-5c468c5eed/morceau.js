@@ -434,3 +434,20 @@ window.MORCEAU = {
   // hauteur de chaque élément de batterie dans la punchcard
   batterie: { bd: 0, cp: 1, hh: 2, oh: 2, sh: 3 },
 };
+
+// plusieurs basses, plusieurs mélodies : des copies complètes, réglables à part
+// (on ajoute à la fin, on ne renomme rien : les liens partagés en dépendent)
+for (const [comme, id, rang, apres] of [['bassline', 'bassline2', 1, 'bassline'], ['lead', 'lead2', 1, 'lead'], ['lead', 'lead3', 2, 'lead2']]) {
+  const M = window.MORCEAU, n = rang + 1, [question, ...values] = M.choix[comme], nom = `${M.noms[comme]} ${n}`;
+  const after = (list, test, item) => list.splice(list.findIndex(test) + 1, 0, item);
+  const bloc = M.blocs.find((b) => b.piste === comme);
+  after(M.blocs, (b) => b.piste === apres, { piste: id, lignes: bloc.lignes.map((l) => l.replace(/\{([~@+]?)(\w+)\}/g, (all, kind, name) => (name === comme ? `{${kind}${id}}` : name === 'v_' + comme ? `{~v_${id}}` : values.includes(name) ? `{${kind}${name}${n}}` : all))) });
+  after(M.ajouts, (a) => a.id === apres, { id, nom, comme, rang, apres });
+  after(M.construction, (p) => p === apres, id);
+  M.choix[id] = [question, ...values.map((v) => v + n)];
+  M.curseurs['v_' + id] = M.curseurs['v_' + comme];
+  M.grilles[id] = { ...M.grilles[comme], valeur: M.grilles[comme].valeur + n };
+  M.noms[id] = nom;
+  for (const v of values) { M.valeurs[v + n] = M.valeurs[v]; M.noms[v + n] = M.noms[v]; }
+  for (const o of Object.values(M.outils)) if (o.pistes?.includes(comme)) o.pistes.push(id);
+}
