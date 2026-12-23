@@ -47,6 +47,14 @@ window.MORCEAU = {
       '  .lpf(filtre).lpq(3).distort(crasse.mul(.5)).gain(.7).delay(.35).room(espace).orbit(6).postgain(slider({~v_lead}, 0, 1.5))',
       '  {+lead}',
     ] },
+    // les transitions : écrites selon les options de la partie ({&…})
+    { piste: null, fx: true, lignes: [
+      '{&nom}: stack(',
+      '  {&souffle},',
+      '  {&roulement},',
+      '  {&impact},',
+      ').room(espace).postgain(slider({~v_fx}, 0, 1.5))',
+    ] },
   ],
 
   curseurs: {
@@ -54,7 +62,7 @@ window.MORCEAU = {
     filtre: { nom: 'filtre', min: 400, max: 4000, depart: 900, pas: 1, log: true, aide: 'à gauche sourd, à droite brillant' },
     espace: { nom: 'réverbération', min: 0, max: 1, depart: 0.3, pas: 0.01, aide: 'plus ou moins d’espace' },
     crasse: { nom: 'saturation', min: 0, max: 3, depart: 0.4, pas: 0.01, aide: 'plus ou moins sale' },
-    ...Object.fromEntries(['kick', 'clap', 'charley', 'shaker', 'bassline', 'arp', 'chops', 'lead']
+    ...Object.fromEntries(['kick', 'clap', 'charley', 'shaker', 'bassline', 'arp', 'chops', 'lead', 'fx']
       .map((id) => ['v_' + id, { nom: 'volume', min: 0, max: 1.5, depart: 1, pas: 0.01, aide: 'volume de ce son' }])),
   },
 
@@ -99,19 +107,19 @@ window.MORCEAU = {
     lead: ['quelle mélodie ?', 'leadson', 'leadnotes'],
   },
   // les parties d'un morceau. Une nouvelle partie part de la partie la plus fournie :
-  // garde / sans : sons gardés ou retirés ; plus : sons ajoutés ; filtre : mouvement ; coupure : silence avant la suite
+  // garde / sans : sons gardés ou retirés ; plus : sons ajoutés ; filtre : mouvement ; coupure : silence avant la suite ; debut, vers : transitions
   parties: [
-    { id: 'intro', nom: 'intro', aide: 'le début, presque nu', mesures: 8, garde: ['kick', 'charley', 'arp'] },
+    { id: 'intro', nom: 'intro', aide: 'le début, presque nu', mesures: 8, garde: ['kick', 'charley', 'arp'], vers: 'souffle' },
     { id: 'trame', nom: 'trame', aide: 'la base du morceau', mesures: 8 },
-    { id: 'montee', nom: 'montée', aide: 'sans grosse caisse ni basse, le son s’ouvre', mesures: 4, sans: ['kick', 'bassline'], filtre: 'ouvre', coupure: true },
-    { id: 'pont', nom: 'pont', aide: 'on respire : sans batterie ni basse', mesures: 8, sans: ['kick', 'clap', 'charley', 'shaker', 'bassline'] },
-    { id: 'drop', nom: 'drop', aide: 'tout revient, plus fort', mesures: 8, plus: ['kick', 'clap', 'charley'] },
+    { id: 'montee', nom: 'montée', aide: 'sans grosse caisse ni basse, le son s’ouvre', mesures: 4, sans: ['kick', 'bassline'], filtre: 'ouvre', coupure: true, vers: 'tout' },
+    { id: 'pont', nom: 'pont', aide: 'on respire : sans batterie ni basse', mesures: 8, sans: ['kick', 'clap', 'charley', 'shaker', 'bassline'], debut: 'impact', vers: 'souffle' },
+    { id: 'drop', nom: 'drop', aide: 'tout revient, plus fort', mesures: 8, plus: ['kick', 'clap', 'charley'], debut: 'impact' },
     { id: 'fin', nom: 'fin', aide: 'on enlève, le son se ferme', mesures: 4, garde: ['kick', 'arp', 'chops'], filtre: 'ferme' },
     { id: 'libre', nom: 'libre', aide: 'partie vide, à toi de tout faire', mesures: 8, garde: [] },
   ],
   // ce que change chaque valeur, en mots simples
   noms: {
-    drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'tempo et ambiance',
+    fx: 'transitions', drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'tempo et ambiance',
     kick: 'grosse caisse', pompe: 'pompage', clap: 'claquement', charley: 'cymbales', shaker: 'shaker',
     basse: 'notes', voix: 'accord', grain: 'son', acide: 'acidité', arpnotes: 'notes', vitesse: 'vitesse', arpson: 'son', pince: 'longueur',
     kickson: 'son du kick', clapson: 'son du claquement', charleyson: 'son des cymbales', shakerson: 'son du shaker',
@@ -388,7 +396,7 @@ window.MORCEAU = {
     hh: ['hh', 'hh_sec', 'hh_ride'], oh: ['oh', 'oh_sec', 'oh_ride'],
     sh: ['sh', 'sh_tamb', 'sh_clic'],
     voix: ['voix'], robot: ['robot'], modem: ['modem'], choeur: ['choeur'], radio: ['radio'], metal: ['metal'],
-    sirene: ['sirene'], cri: ['cri'], stab: ['stab'], gouttes: ['gouttes'],
+    sirene: ['sirene'], cri: ['cri'], stab: ['stab'], gouttes: ['gouttes'], impact: ['impact'],
   },
 
   // les départs tout prêts : place des valeurs dans les listes ci-dessus ; plusieurs = une au hasard

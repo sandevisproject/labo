@@ -25,7 +25,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     sl: Object.fromEntries(Object.entries(M.curseurs).map(([k, c]) => [k, c.depart])),
     // les parties du morceau ; le contenu de la partie choisie (cur) est ci-dessus, celui des autres dans body
     // au départ, une partie sans nom : c'est à toi de la créer
-    parts: [{ kind: '', bars: 8, move: '', cut: false, body: null }],
+    parts: [{ kind: '', bars: 8, move: '', cut: false, debut: '', vers: '', body: null }],
     cur: 0,
     cle: 0, gamme: 0,         // tonalité : note de base et gamme
   });
@@ -123,10 +123,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const absent = new Set([...hidden, ...PISTES.filter((p) => state.out[p])]);
     const ver = { code: '', at: new Map(), texts: {}, sliderAt: new Map(), mute: { ...mute }, tracks: {}, hidden: absent, els: null };
     for (const bloc of M.blocs) {
-      if (absent.has(bloc.piste)) continue;
+      if (absent.has(bloc.piste) || (bloc.fx && (hidden.size || absent.size === PISTES.length || !hasFx(part())))) continue;
       if (ver.code) ver.code += '\n';
       for (const line of bloc.lignes) {
-        if (split(line).some((p) => state.off[p.id])) continue;
+        if (split(line).some((p) => state.off[p.id] || (p.kind === '&' && !fxText(p.name, mute)))) continue;
         const mods = split(line).find((p) => p.kind === '+');
         if (mods && !state.mods[mods.name]?.length) { ver.at.set(mods.id, ver.code.length); ver.texts[mods.id] = ''; continue; }
         for (const p of split(line)) {
@@ -150,9 +150,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let fixed = 0;
   function split(line) {
     if (!cache.has(line)) {
-      cache.set(line, line.split(/(\{[~@+=]?\w+\}|"[^"]*")/).filter(Boolean).map((s) => {
-        const m = s.match(/^\{([~@+=]?)(\w+)\}$/);
-        if (m) return { id: m[1] + m[2], kind: m[1], name: m[2] };
+      cache.set(line, line.split(/(\{[~@+=&]?\w+\}|"[^"]*")/).filter(Boolean).map((s) => {
+        const m = s.match(/^\{([~@+=&]?)(\w+)\}$/);
+        if (m) return { id: m[1] + m[2] + (m[1] === '=' ? fixed++ : ''), kind: m[1], name: m[2] };
         if (s[0] === '"') return { id: 'fixe' + fixed++, kind: '"', text: s };
         return { text: s };
       }));
@@ -165,9 +165,23 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (p.kind === '"') return p.text;
     if (p.kind === '+') return state.mods[p.name].map(modText).join('');
     if (p.kind === '=') return keyText(p.name);
+    if (p.kind === '&') return fxText(p.name, mute);
     return valueText(p.name);
   }
 
+  // les transitions d'une partie : souffle et roulement montent vers la fin, l'impact marque l'arrivée
+  const hasFx = (p) => !!(p.debut || p.vers);
+  function fxText(name, mute = {}) {
+    const p = part(), n = barsOf(p);
+    if (name === 'nom') return (mute.fx ? '_' : '') + 'fx';
+    if (name === 'impact') return p.debut && `s("${n > 1 ? `<impact ~!${n - 1}>` : 'impact'}").gain(.9)`;
+    if (p.vers !== name && p.vers !== 'tout') return '';
+    const free = p.cut ? n - 1 : n, long = n >= 8 ? 4 : n >= 4 ? 2 : 1, start = free - long; // durée de la montée, en mesures
+    const when = [start && `0!${start}`, `1!${long}`, n - free && `0!${n - free}`].filter(Boolean).join(' ');
+    const end = `${start % long ? `.late(${start % long})` : ''}.mask("<${when}>")`;
+    if (name === 'souffle') return `s("white*16").hpf(saw.rangex(300, 9000).slow(${long})).gain(saw.range(.03, .4).slow(${long})).release(.05)${end}`;
+    return `s("${{ 1: '[cp*4 cp*8]', 2: '<cp*8 cp*16>', 4: '<cp*4 cp*8 cp*16 cp*32>' }[long]}").n(1).gain(saw.range(.12, .6).slow(${long}))${end}`;
+  }
   const keyText = (name) => {
     const base = M.bases[state.cle];
     return name === 'hauteur' ? String(base.hauteur) : `"${base[name]}:${M.gammes[state.gamme].code}"`;
@@ -269,10 +283,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // version du code d'une autre partie, sans quitter celle qui joue
   function versionOf(i, opts) {
     const keep = state;
-    state = { ...state, ...bodyOf(i) };
+    state = { ...state, ...bodyOf(i), cur: i };
     try { return buildVersion(opts); } finally { state = keep; }
   }
-  const silent = Object.fromEntries(PISTES.map((p) => [p, true]));
+  const silent = Object.fromEntries([...PISTES, 'fx'].map((p) => [p, true]));
 
   // prépare la fin du passage : la suite, la coupure ou l'arrêt
   function prepare() {
@@ -284,8 +298,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       const target = chaining ? (state.cur + 1) % state.parts.length : state.cur;
       const last = chaining && rec && target === 0;
       const { cut } = part(), end = mine.end;
+      // un drop a pu décaler la fin : les transitions se recalent sur le nouveau départ
+      const slip = target === state.cur && hasFx(part()) && (end - origin) % barsOf(part()) !== 0;
       const off = cut || last ? versionOf(state.cur, { mute: silent }) : null;
-      const next = !last && (cut || target !== state.cur) ? versionOf(target) : null;
+      const next = !last && (cut || slip || target !== state.cur) ? versionOf(target) : null;
       if ((off && !(await evaluate(off))) || (next && !(await evaluate(next)))) return;
       if (seg !== mine || !mine.ready || !playing) return;
       if (cut && nextBar() < end) { place(off, end - 1); timeline.at(-1).cut = true; }
@@ -295,11 +311,14 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         later.push({ at: end + 1, run: stop });
         return;
       }
-      if (target !== state.cur) { mine.hold = true; place(next, end, end); } else if (cut) place(next, end);
+      if (target !== state.cur) { mine.hold = true; place(next, end, end); } else if (next) place(next, end, slip ? end : origin);
       later.push({ at: end, run: () => {
         stopMove();
         if (target !== state.cur) { load(target); startPart(end); show(next); }
-        else seg = { from: end, end: end + barsOf(part()), ready: false, hold: false };
+        else {
+          if (slip) origin = end;
+          seg = { from: end, end: end + barsOf(part()), ready: false, hold: false };
+        }
         startMove();
         drawSong();
       } });
@@ -370,7 +389,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const k = M.parties.find((x) => x.id === kind);
     $('notice').hidden = true;
     if (fresh()) { // la première partie : elle garde les sons déjà posés
-      setPart({ kind, bars: k.mesures, move: k.filtre ?? '', cut: !!k.coupure });
+      setPart({ kind, bars: k.mesures, move: k.filtre ?? '', cut: !!k.coupure, debut: k.debut ?? '', vers: k.vers ?? '' });
       return closePart();
     }
     remember();
@@ -393,7 +412,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (M.ajouts.some((a) => a.element && a.on)) delete body.out.drums; else body.out.drums = true;
     if (kind === 'libre') Object.assign(body, { g: {}, mods: {} });
     const at = state.cur + 1;
-    state.parts.splice(at, 0, { kind, bars: k.mesures, move: k.filtre ?? '', cut: !!k.coupure, body });
+    state.parts.splice(at, 0, { kind, bars: k.mesures, move: k.filtre ?? '', cut: !!k.coupure, debut: k.debut ?? '', vers: k.vers ?? '', body });
     closePart();
     goTo(at);
     done('part');
@@ -427,9 +446,14 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   function setPart(props) {
     remember();
+    const had = hasFx(part());
     Object.assign(part(), props);
     stopMove();
     replan();
+    if (had || hasFx(part())) { // leur code dépend de la durée de la partie
+      if ('bars' in props && playing) chain = chain.then(() => { if (!jump) origin = seg.from; });
+      commit();
+    }
     drawSong();
   }
 
@@ -485,10 +509,12 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       if (!sliding) $('part').replaceChildren(...mixParts(chip));
     } else if (panel === 'partie') {
       const p = part(), row = (label, ...kids) => el('div', { className: 'row' }, el('b', { textContent: label }), ...kids);
-      const pick1 = (key, opts) => opts.map(([v, label]) => chip(label, () => setPart({ [key]: v }), p[key] === v, key + v));
+      const pick1 = (key, opts) => opts.map(([v, label]) => chip(label, () => { setPart({ [key]: v }); if (v && (key === 'debut' || key === 'vers')) previewFx(v); }, p[key] === v, key + v));
       const side = (label, act, off) => Object.assign(tap(label, act), { disabled: off });
       $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: partName(state.cur) }), tap('fermer', closePart)),
         row('durée', ...pick1('bars', [1, 2, 4, 8, 16, 32].map((n) => [n, String(n)])), el('span', { textContent: `mesures, ${Math.round((barsOf(p) * 240) / sliders.tempo.value)} s` })),
+        row('au début', ...pick1('debut', [['', 'rien'], ['impact', 'impact']])),
+        row('vers la fin', ...pick1('vers', [['', 'rien'], ['souffle', 'souffle'], ['roulement', 'roulement'], ['tout', 'les deux']])),
         row('le son', ...pick1('move', [['', 'reste'], ['ouvre', 's’ouvre'], ['ferme', 'se ferme']])),
         row('à la fin', ...pick1('cut', [[false, 'continue'], [true, 'silence']])),
         row('place', side('← avant', () => movePart(-1), state.cur === 0), side('après →', () => movePart(1), state.cur === state.parts.length - 1)),
@@ -540,6 +566,15 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         : text.split(',').map((s) => ({ s, note: base.hauteur + (a.id === 'bassline' ? -3 : 33), gain: 0.7, cutoff: Math.max(1200, sliders.filtre.value), release: 0.1 }));
     for (const n of notes) Promise.resolve(S.superdough({ ...n, postgain: vol }, ctx.currentTime + 0.03, 0.25)).catch((e) => console.warn(e));
   }
+  function previewFx(kind) {
+    if (!playing) return;
+    const hit = (value, at) => Promise.resolve(S.superdough({ ...value, postgain: sliders.v_fx.value }, ctx.currentTime + 0.03 + at, 0.09)).catch((e) => console.warn(e));
+    if (kind === 'impact') return hit({ s: 'impact', gain: 0.9 }, 0);
+    for (let i = 0; i < 16; i++) {
+      if (kind !== 'roulement') hit({ s: 'white', gain: 0.03 + i * 0.024, hcutoff: 300 * 30 ** (i / 16), release: 0.05 }, i * 0.09);
+      if (kind !== 'souffle') hit({ s: 'cp', n: 1, gain: 0.12 + i * 0.03 }, i * 0.09);
+    }
+  }
   // les choix d'un son, tous visibles
   function choiceParts(a) {
     const [, first, second, ...others] = M.choix[a.id];
@@ -581,6 +616,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     return [
       el('div', { className: 'head' }, el('b', { textContent: 'mix' }), tap('fermer', closePart)),
       ...(here.length ? here.map((a) => knob('v_' + a.id, a.nom)) : [el('span', { textContent: 'ajoute d’abord un son' })]),
+      ...(state.parts.some(hasFx) ? [knob('v_fx', 'transitions')] : []),
       el('hr'),
       knob('tempo', 'tempo'), knob('espace', 'réverb'), knob('crasse', 'saturation'),
       row('humeur', ...M.gammes.map((g, i) => chip(g.nom, () => { set('gamme', i); drawSong(); }, state.gamme === i, 'gamme' + i))),
@@ -688,7 +724,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     remember();
     state.mute = {};
     chain = chain.then(async () => {
-      const off = buildVersion({ mute: Object.fromEntries(PISTES.map((p) => [p, true])) });
+      const off = buildVersion({ mute: silent });
       const full = buildVersion();
       if (!(await evaluate(off)) || !(await evaluate(full)) || !playing) return;
       dropBar = nextBar();
@@ -846,10 +882,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
           line.append(el);
           if (p.kind === '=') { el.className = 'value'; el.addEventListener('click', () => { if (panel !== 'mix') openPart('mix'); }); }
           if (M.ajouts.some((a) => a.element && a.id === p.id)) optional[p.id] = line;
+          if (p.kind === '&' && p.name !== 'nom') optional[p.id] = line;
         }
         div.append(line);
       }
-      if (!bloc.piste) div.append(Object.assign(document.createElement('div'), { className: 'line silence' }, { textContent: 'silence' }));
+      if (bloc.fx) fxBlock = div; else if (!bloc.piste) div.append(Object.assign(document.createElement('div'), { className: 'line silence' }, { textContent: 'silence' }));
       stage.append(div);
       if (bloc.piste) {
         blocks[bloc.piste] = div;
@@ -865,6 +902,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     }
   }
   let used = {};
+  let fxBlock;
   const optional = {};        // lignes de batterie qui vont et viennent
   const fixedParts = [];
   function plainPart(text) {
@@ -942,6 +980,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     $('stage').querySelector('.silence').hidden = !ver.empty;
     document.body.classList.toggle('empty', ver.empty);
     for (const p of PISTES) blocks[p].hidden = ver.hidden.has(p);
+    fxBlock.hidden = !ver.at.has('&nom');
     shownHidden = new Set(ver.hidden);
     for (const [id, start] of ver.at) {
       const tok = tokens[id], text = ver.texts[id];
@@ -1805,7 +1844,7 @@ ${order.join('\n')}
       p: state.parts.map((p, i) => {
         const b = bodyOf(i);
         return {
-          k: p.kind, n: p.bars, m: p.move, c: p.cut ? 1 : 0,
+          k: p.kind, n: p.bars, m: p.move, c: p.cut ? 1 : 0, d: p.debut, z: p.vers,
           v: Object.fromEntries(Object.entries(b.v).filter(([, x]) => x)),
           g: Object.fromEntries(Object.entries(b.g).map(([id, g]) => [id, [g.steps, ...g.cells.map((row) => row.map((c) => c.join(',')).join('.'))]])),
           o: Object.fromEntries(Object.entries(b.mods).filter(([, l]) => l.length).map(([piste, l]) => [piste, l.map((x) => [x.id, x.v])])),
@@ -1853,7 +1892,7 @@ ${order.join('\n')}
       }
       for (const a of M.ajouts) if (a.element && !list(p.e).includes(a.id)) body.off[a.id] = true;
       if (M.ajouts.every((a) => !a.element || body.off[a.id])) body.out.drums = true;
-      return { kind: M.parties.some((k) => k.id === p.k) ? p.k : 'trame', bars: int(p.n, 1, 32, 8), move: ['ouvre', 'ferme'].includes(p.m) ? p.m : '', cut: p.c === 1, body };
+      return { kind: M.parties.some((k) => k.id === p.k) ? p.k : 'trame', bars: int(p.n, 1, 32, 8), move: ['ouvre', 'ferme'].includes(p.m) ? p.m : '', cut: p.c === 1, debut: p.d === 'impact' ? 'impact' : '', vers: ['souffle', 'roulement', 'tout'].includes(p.z) ? p.z : '', body };
     });
     Object.assign(s, s.parts[0].body);
     s.parts[0].body = null;

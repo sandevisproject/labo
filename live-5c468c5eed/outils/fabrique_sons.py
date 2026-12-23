@@ -225,3 +225,13 @@ def drops():
         out.append((np.sin(ph) + .3 * np.sin(2.01 * ph) * np.exp(-t * 40)) * np.exp(-t * 22) * edge())
     return np.concatenate(out)
 save('gouttes', drops(), 0.75)
+
+# --- transitions : l'impact à l'arrivée d'une partie ---------------------------
+def impact():
+    t = T(2.2)
+    low = np.sin(TAU * np.cumsum(38 + 90 * np.exp(-t * 9)) / SR) * np.exp(-t * 2.6)
+    crash = norm(band(rng.normal(size=len(t)), 2500, 14000)) * np.exp(-t * 3.4)
+    wash = norm(band(rng.normal(size=len(t)), 200, 1800)) * np.exp(-t * 5)
+    return np.tanh(1.5 * low + .75 * crash + .4 * wash)
+
+save('impact', impact())
