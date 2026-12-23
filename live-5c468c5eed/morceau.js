@@ -67,6 +67,17 @@ window.MORCEAU = {
     { id: 'chops', nom: 'voix' },
     { id: 'lead', nom: 'mélodie' },
   ],
+  // les parties d'un morceau. Une nouvelle partie part de la partie la plus fournie :
+  // garde / sans : sons gardés ou retirés ; plus : sons ajoutés ; filtre : mouvement ; coupure : silence avant la suite
+  parties: [
+    { id: 'intro', nom: 'intro', aide: 'le début, presque nu', mesures: 8, garde: ['kick', 'charley', 'arp'] },
+    { id: 'trame', nom: 'trame', aide: 'la base du morceau', mesures: 8 },
+    { id: 'montee', nom: 'montée', aide: 'sans grosse caisse ni basse, le son s’ouvre', mesures: 4, sans: ['kick', 'bassline'], filtre: 'ouvre', coupure: true },
+    { id: 'pont', nom: 'pont', aide: 'on respire : sans batterie ni basse', mesures: 8, sans: ['kick', 'clap', 'charley', 'shaker', 'bassline'] },
+    { id: 'drop', nom: 'drop', aide: 'tout revient, plus fort', mesures: 8, plus: ['kick', 'clap', 'charley'] },
+    { id: 'fin', nom: 'fin', aide: 'on enlève, le son se ferme', mesures: 4, garde: ['kick', 'arp', 'chops'], filtre: 'ferme' },
+    { id: 'libre', nom: 'libre', aide: 'partie vide, à toi de tout faire', mesures: 8, garde: [] },
+  ],
   // ce que change chaque valeur, en mots simples
   noms: {
     drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'réglages',

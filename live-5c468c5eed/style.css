@@ -85,6 +85,30 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 #keys #chips button { border: 1px solid #fff; padding: .2em .8em; }
 #keys #chips button[aria-pressed=true] { background: #fff; color: var(--bg); }
 
+/* ------------------------------------------------ parties */
+#song { flex-basis: 100%; min-width: 0; }
+#strip { display: flex; gap: 4px; }
+#strip .scroll { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+#song button, #keys #song button, #pad #song button { font: inherit; color: inherit; background: none; border: 1px solid var(--sel); border-radius: 0; padding: 0 .8em; min-height: 36px; white-space: nowrap; flex: none; cursor: pointer; text-decoration: none; }
+#song button:focus-visible { outline: 2px solid var(--sky) !important; outline-offset: -2px; }
+#keys #song button[aria-pressed=true], #pad #song button[aria-pressed=true] { background: #fff; color: var(--bg); border-color: #fff; }
+#keys #song #strip .tune, #pad #song #strip .tune { margin-left: -4px; border-color: #fff; }
+#keys #song #chain, #pad #song #chain { border-color: #fff; }
+#song button:disabled { opacity: .35; }
+#song .count { font-size: .8em; }
+#part { padding-top: 6px; display: grid; gap: 6px; }
+#part[hidden] { display: none; }
+#part .head { display: flex; align-items: center; justify-content: space-between; }
+#part .head b { font-size: 1.2em; }
+#part .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+#part .row b { flex: 0 0 5em; }
+#part .row span { margin-left: .5em; font-size: .85em; }
+:not(.phone) > #keys #part { grid-template-columns: repeat(auto-fit, minmax(31em, 1fr)); }
+#part .head, #part .kinds { grid-column: 1 / -1; }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: 4px; }
+#keys #song .kinds button, #pad #song .kinds button { white-space: normal; text-align: left; padding: .4em .7em; line-height: 1.25; }
+.kinds span { display: block; font-size: .85em; }
+
 /* ------------------------------------------------ enregistrement */
 #take { width: min(26em, calc(100vw - 24px)); padding: 1.2em; border: 2px solid #fff; background: var(--bg); color: #fff; font-size: 16px; }
 #take::backdrop { background: rgb(0 18 100 / .85); }
@@ -114,9 +138,15 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 #pad { display: flex; flex-direction: column; background: var(--line); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #pad button { font: inherit; color: inherit; background: none; border: 1px solid var(--sel); border-radius: 0; padding: 0 .7em; min-height: 42px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 #pad button:active { background: var(--sel); }
+.phone #song { flex: none; margin-bottom: 6px; font-size: 14px; }
+.phone.parting #home, .phone.parting #track, .phone.parting #filter-row { display: none; }
+.phone #part { max-height: 56vh; overflow-y: auto; }
+.phone #part .row b { flex-basis: 100%; }
+.phone .kinds { grid-template-columns: 1fr 1fr; }
+#pad .more { min-height: 0; }
 #home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .son { display: flex; gap: 4px; }
-#pad .sound { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; height: clamp(38px, 6vh, 50px); min-height: 0; }
+#pad .sound { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; height: clamp(33px, 5.3vh, 46px); min-height: 0; }
 .sound .name { flex: 0 0 9.4em; white-space: nowrap; }
 .sound canvas { flex: 1 1 0; width: 0; min-width: 0; height: 60%; opacity: 0; }
 .son.on canvas { opacity: 1; }
@@ -134,6 +164,7 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 
 #track { display: flex; flex-direction: column; gap: 6px; height: min(400px, 56vh); }
 #track .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#track a { color: inherit; }
 #track .head b { font-size: 18px; }
 .subtabs { display: flex; gap: 4px; font-size: 13px; }
 .subtabs button { flex: 1 1 auto; }
@@ -160,7 +191,9 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .setting div { display: flex; align-items: center; gap: 10px; }
 @media (max-height: 500px) { .phone { height: auto; overflow: auto; } #home { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 660px) and (min-height: 501px) {
+  .phone #track { height: 42vh; }
   .phone #track.notes { height: calc(100dvh - 130px); }
   .phone #track.notes ~ #big { display: none; }
   .phone #screen { flex: 1 1 0; }
+  .phone #part { max-height: 60vh; }
 }

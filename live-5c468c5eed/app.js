@@ -23,6 +23,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     off: Object.fromEntries(M.ajouts.filter((a) => a.element).map((a) => [a.id, true])), // éléments de batterie absents
     mute: {},
     sl: Object.fromEntries(Object.entries(M.curseurs).map(([k, c]) => [k, c.depart])),
+    // les parties du morceau ; le contenu de la partie choisie (cur) est ci-dessus, celui des autres dans body
+    parts: [{ kind: 'trame', bars: 8, move: '', cut: false, body: null }],
+    cur: 0,
   };
   let hidden = new Set();     // pistes pas encore arrivées pendant "build"
   const history = [];
@@ -178,8 +181,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let mix;
   function makeMix() {
     mix = new S.Pattern((st) => st.span.spanCycles.flatMap((span) => {
-      const { ver } = entryAt(Math.floor(span.begin.valueOf()));
-      return ver.pattern.query(st.setSpan(span)).map((h) => {
+      const entry = entryAt(Math.floor(span.begin.valueOf())), { ver } = entry;
+      return (entry.pat ??= ver.pattern.late(entry.origin)).query(st.setSpan(span)).map((h) => {
         h.context = { ...h.context, ver };
         return h;
       });
@@ -194,9 +197,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   const nextBar = () => (playing ? Math.floor(repl.scheduler.lastEnd + 1e-6) + 1 : 0);
 
-  function place(ver, from) {
+  function place(ver, from, start = origin) {
     timeline = timeline.filter((e) => e.from < from);
-    timeline.push({ from, ver });
+    timeline.push({ from, ver, origin: start });
     const heard = playing ? Math.floor(position()) - 3 : 0;
     while (timeline.length > 1 && timeline[1].from <= heard) timeline.shift();
     later = later.filter((l) => l.at < from);
@@ -205,18 +208,260 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // applique l'état actuel : le code s'écrit maintenant, le son change à la mesure suivante
   function commit() {
     chain = chain.then(async () => {
-      const ver = buildVersion();
-      if (!(await evaluate(ver))) { // on garde le dernier son qui marchait
+      const ver = buildVersion(), mine = state.cur;
+      const ok = await evaluate(ver);
+      if (state.cur !== mine) return void commit(); // la partie a changé entre-temps
+      if (!ok) { // on garde le dernier son qui marchait
         const last = history.pop();
         if (last) state = last;
         return;
       }
       let from = nextBar();
       if (dropBar !== null && from <= dropBar) from = dropBar + 1;
-      place(ver, from);
-      if (playing) show(ver); else show(ver, false);
+      if (jump || !playing) {
+        if (jump) { stopMove(); jump = false; }
+        startPart(from);
+        place(ver, from);
+        if (playing) later.push({ at: from, run: startMove });
+      } else if (seg.hold && from >= seg.end) return show(ver); // la suite est déjà lancée : ce sera pour la prochaine fois
+      else {
+        place(ver, from);
+        if (from <= seg.end) seg.ready = seg.hold = false;
+      }
+      show(ver, playing);
     }).catch((e) => console.warn(e));
     return chain;
+  }
+
+  // ================================================================ parties du morceau
+  const BODY = ['v', 'g', 'mods', 'out', 'off', 'mute'];
+  let origin = 0;             // mesure où la partie en cours a commencé
+  let seg = { from: 0, end: 8, ready: false, hold: false }; // passage en cours de cette partie
+  let jump = false;           // on vient de choisir une autre partie
+  let chaining = false;       // les parties s'enchaînent
+  const part = () => state.parts[state.cur];
+  const bodyOf = (i) => (i === state.cur ? Object.fromEntries(BODY.map((k) => [k, state[k]])) : state.parts[i].body);
+  const kindOf = (p) => M.parties.find((k) => k.id === p.kind);
+  function partName(i) {
+    const same = state.parts.filter((p) => p.kind === state.parts[i].kind);
+    return kindOf(state.parts[i]).nom + (same.length > 1 ? ' ' + (same.indexOf(state.parts[i]) + 1) : '');
+  }
+  const barsOf = (p) => Math.max(p.bars, p.cut ? 2 : 1);
+  function load(i) {
+    part().body = copy(bodyOf(state.cur));
+    state.cur = i;
+    Object.assign(state, copy(part().body));
+    part().body = null;
+  }
+  function startPart(from) {
+    origin = from;
+    seg = { from, end: from + barsOf(part()), ready: false, hold: false };
+  }
+  // version du code d'une autre partie, sans quitter celle qui joue
+  function versionOf(i, opts) {
+    const keep = state;
+    state = { ...state, ...bodyOf(i) };
+    try { return buildVersion(opts); } finally { state = keep; }
+  }
+  const silent = Object.fromEntries(PISTES.map((p) => [p, true]));
+
+  // prépare la fin du passage : la suite, la coupure ou l'arrêt
+  function prepare() {
+    const mine = seg;
+    seg.ready = true;
+    chain = chain.then(async () => {
+      if (seg !== mine || !mine.ready || !playing) return;
+      if (nextBar() > mine.end) mine.end = nextBar();
+      const target = chaining ? (state.cur + 1) % state.parts.length : state.cur;
+      const last = chaining && rec && target === 0;
+      const { cut } = part(), end = mine.end;
+      const off = cut || last ? versionOf(state.cur, { mute: silent }) : null;
+      const next = !last && (cut || target !== state.cur) ? versionOf(target) : null;
+      if ((off && !(await evaluate(off))) || (next && !(await evaluate(next)))) return;
+      if (seg !== mine || !mine.ready || !playing) return;
+      if (cut && nextBar() < end) { place(off, end - 1); timeline.at(-1).cut = true; }
+      if (last) { // la prise s'arrête seule, une fois l'écho retombé
+        mine.hold = true;
+        place(off, end);
+        later.push({ at: end + 1, run: stop });
+        return;
+      }
+      if (target !== state.cur) { mine.hold = true; place(next, end, end); } else if (cut) place(next, end);
+      later.push({ at: end, run: () => {
+        stopMove();
+        if (target !== state.cur) { load(target); startPart(end); show(next); }
+        else seg = { from: end, end: end + barsOf(part()), ready: false, hold: false };
+        startMove();
+        drawSong();
+      } });
+    }).catch((e) => console.warn(e));
+  }
+  // la suite a changé (ordre, durée…) : on oublie ce qui était préparé
+  function replan() {
+    if (!playing) return;
+    chain = chain.then(() => {
+      if (jump) return;
+      const now = nextBar(), n = barsOf(part());
+      const end = seg.from + n * Math.max(1, Math.ceil((now - seg.from) / n));
+      if (now <= seg.end) {
+        timeline = timeline.filter((e, i) => i === 0 || (e.cut && e.from >= now ? false : e.from < seg.end || (dropBar !== null && e.from <= dropBar + 1)));
+        if (timeline.at(-1).cut) commit(); // on était dans le silence : le son revient
+        later = later.filter((l) => l.at < seg.end || (dropBar !== null && l.at <= dropBar + 1));
+        for (const c of Object.values(cards)) c.cache.clear();
+      }
+      seg = { from: seg.from, end, ready: false, hold: false };
+      drawSong();
+    });
+  }
+  // mouvement du filtre pendant la partie
+  let moving = false;
+  function startMove() {
+    const { move } = part();
+    if (!move || building || held !== null) return;
+    const { min, max } = M.curseurs.filtre, target = state.sl.filtre, time = ((seg.end - seg.from) * 240) / sliders.tempo.value;
+    moving = true;
+    if (move === 'ouvre') { setSlider('filtre', min, false); glideFilter(target < 1500 ? Math.min(max, 3000) : target, time); }
+    else glideFilter(min, time);
+  }
+  function stopMove() {
+    if (!moving) return;
+    moving = false;
+    if (held !== null) return;
+    clearInterval(glide); glide = null;
+    setSlider('filtre', state.sl.filtre);
+  }
+
+  // choisit une partie : elle prend la main à la mesure suivante et tourne en boucle
+  function goTo(i, keep = false) {
+    if (!ready || !everPlayed) return;
+    endBuild();
+    if (!keep) chaining = false;
+    if (i !== state.cur) { load(i); jump = true; commit(); } else replan();
+    drawSong();
+  }
+  function toggleChain() {
+    if (!ready || !everPlayed) return;
+    if (state.parts.length < 2) { openPart('ajout'); return say('ajoute d’abord une autre partie'); }
+    done('chain');
+    endBuild();
+    chaining = !chaining;
+    if (playing) replan(); else if (chaining) play();
+    drawSong();
+  }
+  const weight = (b) => M.ajouts.filter((a) => (a.element ? !b.out.drums && !b.off[a.id] : !b.out[a.id])).length;
+  function addPart(kind) {
+    const k = M.parties.find((x) => x.id === kind);
+    remember();
+    endBuild();
+    const all = state.parts.map((_, i) => bodyOf(i));
+    const source = all.reduce((a, b) => (weight(b) > weight(a) ? b : a), all[state.cur]);
+    let body = copy(source);
+    body.mute = {};
+    for (const a of M.ajouts) {
+      const was = a.element ? !body.out.drums && !body.off[a.id] : !body.out[a.id];
+      const on = (was && (!k.garde || k.garde.includes(a.id)) && !k.sans?.includes(a.id)) || (weight(source) && k.plus?.includes(a.id));
+      a.on = !!on;
+    }
+    if (!M.ajouts.some((a) => a.on) && kind !== 'libre') for (const a of M.ajouts) a.on = a.element ? !body.out.drums && !body.off[a.id] : !body.out[a.id];
+    for (const a of M.ajouts) {
+      if (a.element) { if (a.on) delete body.off[a.id]; else body.off[a.id] = true; }
+      else if (a.on) delete body.out[a.id]; else body.out[a.id] = true;
+    }
+    if (M.ajouts.some((a) => a.element && a.on)) delete body.out.drums; else body.out.drums = true;
+    if (kind === 'libre') Object.assign(body, { g: {}, mods: {} });
+    const at = state.cur + 1;
+    state.parts.splice(at, 0, { kind, bars: k.mesures, move: k.filtre ?? '', cut: !!k.coupure, body });
+    closePart();
+    goTo(at);
+    done('part');
+  }
+  function copyPart() {
+    remember();
+    state.parts.splice(state.cur + 1, 0, { ...part(), body: copy(bodyOf(state.cur)) });
+    goTo(state.cur + 1);
+  }
+  function removePart() {
+    if (state.parts.length < 2) return;
+    remember();
+    endBuild();
+    const gone = state.cur;
+    load(gone ? gone - 1 : 1);
+    state.parts.splice(gone, 1);
+    if (!gone) state.cur = 0;
+    if (state.parts.length < 2) chaining = false;
+    jump = true;
+    commit();
+    closePart();
+  }
+  function movePart(by) {
+    const to = state.cur + by;
+    if (to < 0 || to >= state.parts.length) return;
+    remember();
+    state.parts.splice(to, 0, ...state.parts.splice(state.cur, 1));
+    state.cur = to;
+    replan();
+    drawSong();
+  }
+  function setPart(props) {
+    remember();
+    Object.assign(part(), props);
+    stopMove();
+    replan();
+    drawSong();
+  }
+
+  // ---------------------------------------------------------------- à l'écran
+  let panel = null;           // null, 'ajout' ou 'partie'
+  function openPart(which) { panel = panel === which ? null : which; drawSong(); if (phone) sizeCards(); }
+  function closePart() { panel = null; drawSong(); if (phone) sizeCards(); }
+  let count = '';
+  function drawCount() {
+    const now = playing && anchor ? Math.min(seg.end - seg.from, Math.max(1, Math.floor(position() - seg.from) + 1)) : 0;
+    const text = now ? `${now}/${seg.end - seg.from}` : `${barsOf(part())}`;
+    const box = $('strip').querySelector('.count');
+    if (box && (text !== count || !box.textContent)) box.textContent = count = text;
+  }
+  function drawSong() {
+    const focus = $('song').contains(document.activeElement) && document.activeElement.dataset.k;
+    const chip = (label, act, on, k, extra) => {
+      const b = tap(label, act);
+      if (on !== null) b.setAttribute('aria-pressed', !!on);
+      b.dataset.k = k;
+      return Object.assign(b, extra);
+    };
+    const old = $('strip').querySelector('.scroll'), left = old?.scrollLeft ?? 0;
+    const scroll = el('div', { className: 'scroll' });
+    state.parts.forEach((p, i) => {
+      const on = i === state.cur;
+      scroll.append(chip(on ? [partName(i) + ' ', el('span', { className: 'count' })] : partName(i), () => { closePart(); goTo(i); }, on, 'p' + i));
+      if (on) scroll.append(chip('régler', () => openPart('partie'), panel === 'partie', 'regler', { className: 'tune' }));
+    });
+    scroll.append(chip('+ partie', () => openPart('ajout'), panel === 'ajout', 'plus', { id: 'add-part' }));
+    $('strip').replaceChildren(scroll, chip('enchaîne', toggleChain, chaining, 'chain', { id: 'chain' }));
+    count = '';
+    drawCount();
+    scroll.scrollLeft = left;
+    const cur = scroll.querySelector('[aria-pressed=true]');
+    if (cur && !focus) scroll.scrollLeft = Math.max(0, cur.offsetLeft - scroll.offsetLeft - 40);
+    document.body.classList.toggle('parting', !!panel);
+    $('part').hidden = !panel;
+    if (panel === 'ajout') {
+      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: 'ajouter une partie' }), tap('fermer', closePart)),
+        el('div', { className: 'kinds' }, ...M.parties.map((k) => tap([el('b', { textContent: k.nom }), el('span', { textContent: k.aide })], () => addPart(k.id)))));
+    } else if (panel === 'partie') {
+      const p = part(), row = (label, ...kids) => el('div', { className: 'row' }, el('b', { textContent: label }), ...kids);
+      const pick1 = (key, opts) => opts.map(([v, label]) => chip(label, () => setPart({ [key]: v }), p[key] === v, key + v));
+      const side = (label, act, off) => Object.assign(tap(label, act), { disabled: off });
+      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: partName(state.cur) }), tap('fermer', closePart)),
+        row('durée', ...pick1('bars', [1, 2, 4, 8, 16, 32].map((n) => [n, String(n)])), el('span', { textContent: `mesures, ${Math.round((barsOf(p) * 240) / sliders.tempo.value)} s` })),
+        row('le son', ...pick1('move', [['', 'reste'], ['ouvre', 's’ouvre'], ['ferme', 'se ferme']])),
+        row('à la fin', ...pick1('cut', [[false, 'continue'], [true, 'silence']])),
+        row('place', side('← avant', () => movePart(-1), state.cur === 0), side('après →', () => movePart(1), state.cur === state.parts.length - 1)),
+        row('nom', ...pick1('kind', M.parties.map((k) => [k.id, k.nom]))),
+        row('partie', tap('copie', copyPart), side('supprime', removePart, state.parts.length < 2)));
+    }
+    if (focus) $('song').querySelector(`[data-k="${focus}"]`)?.focus();
+    coach();
   }
 
   // ================================================================ gestes
@@ -270,9 +515,13 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (!ready || !history.length) return;
     endBuild();
     clearInterval(glide); glide = null; held = null;
+    const was = state.cur, count = state.parts.length;
     state = history.pop();
     for (const k of Object.keys(state.sl)) setSlider(k, state.sl[k]);
+    if (state.parts.length < 2) chaining = false;
+    if (was !== state.cur || count !== state.parts.length) jump = true; else replan();
     commit();
+    drawSong();
   }
   function drop() {
     if (!playing || dropBar !== null || nothing()) return;
@@ -287,9 +536,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       dropBar = nextBar();
       place(off, dropBar);
       place(full, dropBar + 1);
+      if (seg.end < dropBar + 2) seg.end = dropBar + 2;
+      seg.ready = seg.hold = false;
       show(off);
-      later.push({ at: dropBar, run: () => show(full) });
-      later.push({ at: dropBar + 1, run: () => { dropBar = null; } });
+      const back = dropBar + 1;
+      later.push({ at: dropBar, run: () => show(entryAt(back).ver) });
     }).catch((e) => console.warn(e));
   }
   let held = null;            // valeur du filtre avant l'appui sur F
@@ -310,6 +561,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   async function build() {
     if (!ready) return;
     endBuild();
+    chaining = false;
+    replan();
     remember();
     state.mute = {};
     if (!playing) { hidden = new Set(); await play(); }
@@ -829,7 +1082,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
 
   // colonne en train de jouer
   let nowStep = -1;
-  function lightGrid(pos) {
+  function lightGrid(at) {
+    const pos = at - origin;
     const grid = open && editorBox()?.querySelector('.grid');
     if (!grid || pos < 0) return;
     let speed = 1;
@@ -898,10 +1152,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   };
   function notesOf(card, cycle) {
     if (!card.cache.has(cycle)) {
-      const { ver } = entryAt(cycle), { name } = card;
+      const { ver, origin: start } = entryAt(cycle), { name } = card;
       const pat = ver.tracks[name] ?? ver.tracks['_' + name];
       const seen = new Map();
-      for (const h of pat ? pat.queryArc(cycle, cycle + 1) : []) {
+      for (const h of pat ? pat.late(start).queryArc(cycle, cycle + 1) : []) {
         if (!h.hasOnset()) continue;
         const lane = lanes[name] ? lanes[name](h.value) : S.valueToMidi(h.value, 36);
         if (card.only != null && lane !== card.only) continue;
@@ -1002,6 +1256,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   function openTrack(piste) {
     open = piste; bar = 0; tab = 'sons'; allTools = false;
+    if (panel) closePart();
     if (piste !== 'mix') setPage(piste);
     $('home').hidden = true;
     $('track').hidden = false;
@@ -1071,6 +1326,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     document.body.classList.toggle('phone', phone);
     $('pad').hidden = !phone || !everPlayed;
     $('keys').hidden = phone || !everPlayed;
+    (phone ? $('pad') : $('keys')).prepend($('song'));
     if (everPlayed) sizeCards();
     coach();
   }
@@ -1084,6 +1340,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     { ok: () => used.filter, text: () => (phone && open && tab === 'notes' ? 'touche les cases pour poser des notes, puis « retour »' : phone ? 'glisse la barre bleue du bas : le son s’ouvre' : 'glisse la barre bleue « filtre » : le son s’ouvre'), aim: () => ['filter'] },
     { ok: () => used.change, text: () => (!phone ? 'clique sur un mot du code pour le changer, ou sur les petits carrés pour dessiner tes notes' : open ? 'touche une ligne : elle change' : 'touche « changer » à côté d’un son'), aim: () => (phone && !open ? ['more'] : []) },
     { ok: () => used.drop, text: () => 'maintenant, touche drop', aim: () => ['drop'] },
+    { ok: () => state.parts.length > 1, text: () => (panel === 'ajout' ? 'choisis la suite de ton morceau' : 'ta boucle est prête : ajoute une partie'), aim: () => (panel ? [] : ['add-part']) },
+    { ok: () => used.chain, text: () => 'touche « enchaîne » : tes parties se suivent', aim: () => ['chain'] },
   ];
   let step = 0, coachOff = false;
   function done(what) { if (!used[what]) { used[what] = true; coach(); } }
@@ -1094,7 +1352,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     while (step < steps.length && steps[step].ok()) step++;
     box.hidden = false;
     if (step === steps.length) {
-      $('coach-text').textContent = 'à toi de jouer : ajoute, change, dessine';
+      $('coach-text').textContent = 'touche une partie pour y revenir quand tu veux';
       coachOff = true;
       setTimeout(() => { box.hidden = true; if (phone) sizeCards(); }, 5000);
       return;
@@ -1102,6 +1360,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     $('coach-text').textContent = steps[step].text();
     for (const t of steps[step].aim()) {
       if (t === 'filter') $('filter-row').classList.add('aim');
+      else if (t === 'add-part' || t === 'chain') $(t)?.classList.add('aim');
       else if (t === 'drop') document.querySelectorAll('[data-key=d]').forEach((b) => b.classList.add('aim'));
       else if (t === 'more') Object.values(rows).find((r) => isOn(r.a))?.more.classList.add('aim');
       else if (!isOn(rows[t].a)) { rows[t].main.classList.add('aim'); rows[t].chip.classList.add('aim'); break; }
@@ -1135,8 +1394,13 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   // indépendant de l'affichage : marche même si l'onglet est en arrière-plan
   setInterval(() => {
-    if (!playing || !later.length || !anchor) return;
-    const pos = position(), due = later.filter((l) => l.at <= pos);
+    if (!playing || !anchor) return;
+    const pos = position();
+    if (dropBar !== null && pos >= dropBar + 1) dropBar = null;
+    if (!seg.ready && !jump && dropBar === null && pos >= seg.end - (part().cut ? 1.9 : 0.9)) prepare();
+    drawCount();
+    if (!later.length) return;
+    const due = later.filter((l) => l.at <= pos);
     later = later.filter((l) => l.at > pos);
     due.forEach((l) => l.run());
   }, 20);
@@ -1168,14 +1432,21 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     anchor = null;
     gate.gain.cancelScheduledValues(0);
     gate.gain.setTargetAtTime(1, ctx.currentTime, 0.005);
+    if (chaining && state.cur) { load(0); commit(); }
+    await chain;
+    if (!playing || repl.scheduler.started) return;
+    jump = false;
+    startPart(0);
+    timeline = [{ ...timeline.at(-1), from: 0, origin: 0, pat: null }];
     await repl.scheduler.start();
+    startMove();
+    drawSong();
     requestAnimationFrame(frame);
   }
   function stop() {
     if (!playing) return;
     if (rec) endRecord();
     filterUp();
-    const wasBuilding = !!building;
     endBuild();
     playing = false;
     gate.gain.cancelScheduledValues(0);
@@ -1184,12 +1455,13 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     events = [];
     light(new Set());
     // on repartira du début avec la dernière version
-    const { ver } = timeline.at(-1);
-    timeline = [{ from: 0, ver }];
+    stopMove();
+    jump = false;
     later = [];
     dropBar = null;
     for (const c of Object.values(cards)) c.cache.clear();
-    if (wasBuilding) commit(); else if (!ver.els) show(ver);
+    commit();
+    drawSong();
     $('play-label').textContent = $('pplay').textContent = 'joue';
   }
   const toggle = () => (playing ? stop() : play());
@@ -1209,7 +1481,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   async function record() {
     if (rec) return playing ? stop() : endRecord();
-    if (nothing()) return say('ajoute d’abord un son, puis enregistre');
+    if (state.parts.every((_, i) => !weight(bodyOf(i)))) return say('ajoute d’abord un son, puis enregistre');
+    if (chaining) { // tout le morceau, du début à la fin
+      stop();
+      say('on repart du début, ça s’arrête tout seul à la fin');
+    }
     const mine = (rec = { chunks: [], frames: 0 });
     recLabel('stop 0:00', true);
     try {
@@ -1232,7 +1508,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         if (rec !== mine) return;
         const s = mine.frames / ctx.sampleRate;
         recLabel(`stop ${clock(s)}`, true);
-        if (s >= LONGEST) stop();
+        if (s >= LONGEST) { say('une prise dure 5 minutes au maximum'); stop(); }
       };
       gate.connect(mine.node);
       if (!playing) await play();
@@ -1296,7 +1572,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   $('take').addEventListener('close', () => { audio.pause(); audio.currentTime = 0; });
 
   // ================================================================ clavier et boutons
-  const actions = { s: record, d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
+  const actions = { t: toggleChain, s: record, d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || $('take').open) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); return; }
@@ -1348,6 +1624,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     for (const k of Object.keys(state.sl)) setSlider(k, state.sl[k]);
     if (small.matches) $('volume').value = 0.8;
     volume.gain.value = loudness($('volume').value);
+    drawSong();
     layout();
     ready = true;
     $('idle-text').textContent = TOUCH ? 'touche l’écran' : 'appuie sur espace';
@@ -1361,6 +1638,6 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // repères pour les vérifications automatiques
   window.__live = {
     get ctx() { return ctx; }, get gate() { return gate; }, get events() { return events; }, get pos() { return position(); },
-    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, sliders, filters, buildVersion,
+    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, get seg() { return seg; }, get chaining() { return chaining; }, get dbg() { return { jump, dropBar, playing, later: later.map((l) => l.at) }; }, goTo, addPart, sliders, filters, buildVersion,
   };
 })();
