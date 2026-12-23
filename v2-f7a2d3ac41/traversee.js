@@ -6,7 +6,7 @@ export async function creerTraversee({ THREE, APP, suite = '' }) {
   const N = C.n, TETE = C.tete, IPS = C.ips;
   const film = async nom => {
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
-    v.src = URL.createObjectURL(await fetch(`${base}${nom}${suite}.mp4`).then(r => { if (!r.ok) throw new Error(nom); return r.blob(); })); v.load();
+    v.src = URL.createObjectURL(await fetch(`${base}${nom}${suite}.mp4`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(nom); return r.blob(); })); v.load();
     const t = new THREE.VideoTexture(v); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
     return { v, t };
   };
