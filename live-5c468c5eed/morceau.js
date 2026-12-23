@@ -18,7 +18,8 @@ window.MORCEAU = {
       '  s({kick}).distort(crasse).gain(1.1).duckorbit("2:3:4:5:6").duckattack(.17).duckdepth({pompe}),',
       '  s({clap}).gain(.7).room(espace),',
       '  s({charley}).gain("[.4 .22 .55 .28]*4"),',
-      '  s({shaker}).gain(.6).room(sine.range(0, .8).slow(8)).orbit(5))',
+      '  s({shaker}).gain(.6).room(sine.range(0, .8).slow(8)).orbit(5),',
+      ')',
       '  {+drums}',
     ] },
     { piste: 'bassline', lignes: [
@@ -54,8 +55,25 @@ window.MORCEAU = {
   },
 
   // chaque ligne : [ce qui s'écrit dans le code, l'aide au survol]
-  // pistes absentes au départ, à ajouter soi-même
-  enOption: ['lead'],
+  // on part de rien : les sons à ajouter un par un
+  // element : une ligne de la batterie ; sinon une piste entière
+  ajouts: [
+    { id: 'kick', element: true, nom: 'grosse caisse' },
+    { id: 'clap', element: true, nom: 'claquement' },
+    { id: 'charley', element: true, nom: 'cymbales' },
+    { id: 'shaker', element: true, nom: 'shaker' },
+    { id: 'bassline', nom: 'basse' },
+    { id: 'arp', nom: 'arpège' },
+    { id: 'chops', nom: 'voix' },
+    { id: 'lead', nom: 'mélodie' },
+  ],
+  // ce que change chaque valeur, en mots simples
+  noms: {
+    drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'réglages',
+    kick: 'grosse caisse', pompe: 'pompage', clap: 'claquement', charley: 'cymbales', shaker: 'shaker',
+    basse: 'notes', voix: 'accord', grain: 'son', acide: 'acidité', arpnotes: 'notes', vitesse: 'vitesse', arpson: 'son', pince: 'longueur',
+    sample: 'son', tranches: 'rythme', lecture: 'lecture', leadnotes: 'notes', leadson: 'son',
+  },
 
   valeurs: {
     leadnotes: [

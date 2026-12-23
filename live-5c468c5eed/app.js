@@ -19,7 +19,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     v: Object.fromEntries(Object.keys(M.valeurs).map((k) => [k, 0])),
     g: {},                    // grilles dessinées à la main : valeur -> { bars, steps, cells }
     mods: {},                 // outils ajoutés : piste -> [{ id, v }]
-    out: Object.fromEntries(M.enOption.map((p) => [p, true])), // pistes absentes
+    out: Object.fromEntries(PISTES.map((p) => [p, true])), // pistes absentes : tout, au départ
+    off: Object.fromEntries(M.ajouts.filter((a) => a.element).map((a) => [a.id, true])), // éléments de batterie absents
     mute: {},
     sl: Object.fromEntries(Object.entries(M.curseurs).map(([k, c]) => [k, c.depart])),
   };
@@ -83,6 +84,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         repl.setCps(v / 240);
       }
     }
+    if (name === 'filtre') $('pfilter').value = toKnob(conf, v);
     const tok = tokens['~' + name];
     if (!tok) return;
     tok.input.value = toKnob(conf, v);
@@ -118,6 +120,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       if (absent.has(bloc.piste)) continue;
       if (ver.code) ver.code += '\n';
       for (const line of bloc.lignes) {
+        if (split(line).some((p) => state.off[p.id])) continue;
         const mods = split(line).find((p) => p.kind === '+');
         if (mods && !state.mods[mods.name]?.length) { ver.at.set(mods.id, ver.code.length); ver.texts[mods.id] = ''; continue; }
         for (const p of split(line)) {
@@ -132,6 +135,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         ver.code += '\n';
       }
     }
+    ver.empty = absent.size === PISTES.length;
+    if (ver.empty) ver.code += '\nsilence\n';
     return ver;
   }
   // découpe une ligne en texte simple, valeurs {…} et motifs "…"
@@ -221,14 +226,31 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     fn();
     commit();
   }
-  const nextValue = (id) => change(() => { delete state.g[id]; state.v[id] = (state.v[id] + 1) % M.valeurs[id].length; });
+  const nextValue = (id) => change(() => { done('change'); delete state.off[id]; delete state.g[id]; state.v[id] = (state.v[id] + 1) % M.valeurs[id].length; });
   function toggleTrack(name) {
     if (hidden.has(name)) return;
     if (state.out[name]) return change(() => { delete state.out[name]; delete state.mute[name]; });
     change(() => { state.mute[name] = !state.mute[name]; });
   }
+  // ajoute ou retire un son
+  const isOn = ({ id, element }) => (element ? !state.out.drums && !state.off[id] && !state.mute.drums : !state.out[id] && !state.mute[id]);
+  function toggleSound(a) {
+    if (building) endBuild();
+    if (!a.element) return toggleTrack(a.id);
+    change(() => {
+      if (isOn(a)) {
+        state.off[a.id] = true;
+        if (M.ajouts.every((x) => !x.element || state.off[x.id])) state.out.drums = true;
+      } else {
+        delete state.off[a.id]; delete state.out.drums; delete state.mute.drums;
+      }
+    });
+  }
+  const nothing = () => PISTES.every((p) => state.out[p]);
+
   function shuffle() {
     change(() => {
+      if (nothing()) { state.out = { arp: true, chops: true, lead: true }; state.off = { clap: true, shaker: true }; }
       // on ne touche pas aux mélodies dessinées à la main
       const ids = Object.keys(M.valeurs).filter((id) => !state.g[id]).sort(() => Math.random() - 0.5);
       for (const id of ids.slice(0, 5 + Math.floor(Math.random() * 4))) {
@@ -253,7 +275,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     commit();
   }
   function drop() {
-    if (!playing || dropBar !== null) return;
+    if (!playing || dropBar !== null || nothing()) return;
+    done('drop');
     endBuild();
     remember();
     state.mute = {};
@@ -294,6 +317,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const target = state.sl.filtre;
     clearInterval(glide); glide = null;
     setSlider('filtre', M.curseurs.filtre.min, false);
+    if (nothing()) { state.out = {}; state.off = {}; } // rien encore : un exemple complet
     const order = M.construction.filter((p) => !state.out[p]);
     if (phone) setPage(order[0]);
     hidden = new Set(order.slice(1));
@@ -408,9 +432,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
           if (p.kind === '+') { line.classList.add('mods'); line.hidden = true; }
           if (p.kind === '' || p.kind === '@') makeClickable(el, p);
           line.append(el);
+          if (id0(p) in state.off) optional[id0(p)] = line;
         }
         div.append(line);
       }
+      if (!bloc.piste) div.append(Object.assign(document.createElement('div'), { className: 'line silence' }, { textContent: 'silence' }));
       stage.append(div);
       if (bloc.piste) {
         blocks[bloc.piste] = div;
@@ -425,6 +451,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       }
     }
   }
+  let used = {};
+  const optional = {};        // lignes de batterie qui vont et viennent
+  const id0 = (p) => p.id ?? '';
   const fixedParts = [];
   function plainPart(text) {
     const node = document.createTextNode(text);
@@ -477,7 +506,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     input.addEventListener('input', () => {
       if (performance.now() - last > 500) remember();
       last = performance.now();
-      if (name === 'filtre') { clearInterval(glide); glide = null; held = null; }
+      if (name === 'filtre') { clearInterval(glide); glide = null; held = null; done('filter'); }
       setSlider(name, fromKnob(conf, +input.value));
       activate(tokens['~' + name].line);
     });
@@ -497,6 +526,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const fresh = [];
     let line = null;
     const arriving = PISTES.filter((p) => shownHidden.has(p) && !ver.hidden.has(p));
+    const lines = Object.entries(optional).filter(([id, el]) => { const was = el.hidden; el.hidden = !ver.at.has(id); return was && !el.hidden; }).map(([, el]) => el);
+    $('stage').querySelector('.silence').hidden = !ver.empty;
+    document.body.classList.toggle('empty', ver.empty);
     for (const p of PISTES) blocks[p].hidden = ver.hidden.has(p);
     shownHidden = new Set(ver.hidden);
     for (const [id, start] of ver.at) {
@@ -511,14 +543,16 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     }
     for (const p of PISTES) blocks[p].classList.toggle('muted', !!ver.mute[p]);
     if (arriving.length) {
-      if (phone) setPage(arriving[0]);
+      if (phone) setPage(arriving.at(-1));
       sizeCards();
       line = blocks[arriving[0]].firstChild;
       if (animate) startTyping(partsIn(arriving.map((p) => blocks[p])));
-    } else if (animate && fresh.length) startTyping(fresh);
+    } else if (animate && (fresh.length || lines.length)) startTyping([...partsIn(lines), ...fresh.filter((f) => !lines.some((l) => l.contains(f.node)))]);
+    if (lines.length) line = lines[0];
     if (line && animate) activate(line);
-    drawTabs(ver);
+    drawPad();
     refreshEditor();
+    coach();
   }
   // les outils d'une piste : chacun est cliquable pour changer sa valeur
   function fillMods(tok, piste, text, locs) {
@@ -643,7 +677,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   });
   // ce que montre la grille ouverte
   function view() {
-    const ids = [...new Set(rowsOf(open).map((r) => r.tok))], grids = ids.map(gridOf);
+    const ids = [...new Set(rowsOf(open).map((r) => r.tok))], grids = ids.map((id) => { const g = gridOf(id); return state.off[id] ? { bars: 1, steps: 16, cells: [Array.from({ length: 16 }, () => [])] } : g; });
     const bars = Math.max(...grids.map((g) => g.bars)), steps = Math.max(...grids.map((g) => g.steps));
     return { ids, bars, steps, grids: Object.fromEntries(ids.map((id, i) => [id, resize(grids[i], bars, steps)])) };
   }
@@ -656,7 +690,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     for (const id of v.ids) {
       const g = v.grids[id];
       if (conf.tenue || conf.seule) for (const row of g.cells) for (let i = 0; i < row.length; i++) row[i] = row[i].slice(-1);
-      if (JSON.stringify(g) !== JSON.stringify(old[id])) state.g[id] = g;
+      if (JSON.stringify(g) !== JSON.stringify(old[id])) { state.g[id] = g; delete state.off[id]; done('change'); }
     }
   }
   function openEditor(piste) {
@@ -673,9 +707,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (open) blocks[open].scrollIntoView({ block: 'nearest' });
   }
   function nextEditor() {
-    if (phone) return openEditor(page);
     const here = PISTES.filter((p) => !state.out[p]), i = open ? here.indexOf(open) + 1 : 0;
-    openEditor(i < here.length ? here[i] : open);
+    if (here.length) openEditor(i < here.length ? here[i] : open);
   }
   const button = (label, act, { on = false, help } = {}) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
@@ -689,15 +722,27 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   };
   function toggleTool(piste, id) {
     change(() => {
+      done('change');
       const mods = state.mods[piste] ?? [];
       state.mods[piste] = mods.some((m) => m.id === id) ? mods.filter((m) => m.id !== id) : [...mods, { id, v: 0 }];
     });
   }
+  function removeTrack(piste) {
+    change(() => {
+      state.out[piste] = true;
+      if (piste === 'drums') for (const a of M.ajouts) if (a.element) state.off[a.id] = true;
+    });
+  }
   let painting = null;
+  const editorBox = () => (phone ? $('track') : open && blocks[open].querySelector('.editor'));
   function refreshEditor() {
-    const box = open && blocks[open].querySelector('.editor');
+    if (phone) return drawTrack();
+    const box = editorBox();
     if (!box || painting) return;
     if (state.out[open] || hidden.has(open)) return openEditor(open);
+    box.replaceChildren(...editorParts());
+  }
+  function editorParts(simple = false) {
     const piste = open, conf = M.grilles[piste], rows = rowsOf(piste), v = view();
     bar = Math.min(bar, v.bars - 1);
     const go = (fn) => () => { edit(fn); commit(); };
@@ -715,27 +760,29 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (v.bars < 4) items.push(button('+', () => { edit((g) => { for (const id of g.ids) { g.grids[id].cells.push(structuredClone(g.grids[id].cells[bar])); g.grids[id].bars++; } }); bar = v.bars; commit(); }, { help: 'ajoute une mesure, copie de celle-ci' }));
     if (v.bars > 1) items.push(button('−', go((g) => { for (const id of g.ids) { g.grids[id].cells.splice(bar, 1); g.grids[id].bars--; } }), { help: 'retire cette mesure' }));
     const top = [line('mesure', ...items)];
-    if (conf.pas.length > 1) top.push(line('pas', ...conf.pas.map((n) => button(String(n), go((g) => { for (const id of g.ids) g.grids[id] = resize(g.grids[id], g.bars, n); }), { on: n === v.steps, help: 'nombre de cases par mesure' }))));
-    const move = [
+    if (!simple && conf.pas.length > 1) top.push(line('pas', ...conf.pas.map((n) => button(String(n), go((g) => { for (const id of g.ids) g.grids[id] = resize(g.grids[id], g.bars, n); }), { on: n === v.steps, help: 'nombre de cases par mesure' }))));
+    const move = simple ? [] : [
       button('←', go(eachRow((r) => [...r.slice(1), r[0]])), { help: 'décale vers la gauche' }),
       button('→', go(eachRow((r) => [r.at(-1), ...r.slice(0, -1)])), { help: 'décale vers la droite' }),
     ];
-    if (!conf.lignes) move.push(button('↑', shift(1), { help: 'plus aigu' }), button('↓', shift(-1), { help: 'plus grave' }));
+    if (!conf.lignes) move.push(button(simple ? 'monte' : '↑', shift(1), { help: 'plus aigu' }), button(simple ? 'descend' : '↓', shift(-1), { help: 'plus grave' }));
+    if (!simple) move.push(button('miroir', go(eachRow((r) => [...r].reverse())), { help: 'retourne la mesure' }));
     move.push(
-      button('miroir', go(eachRow((r) => [...r].reverse())), { help: 'retourne la mesure' }),
-      button('hasard', go(eachRow((r, id) => {
+      button(simple ? 'invente' : 'hasard', go(eachRow((r, id) => {
         const own = rows.filter((x) => x.tok === id && x.val !== '~').map((x) => x.val), density = conf.tenue ? 0.35 : conf.lignes ? 0.3 : 0.6;
         const out = r.map((_, i) => (Math.random() < density || (i === 0 && conf.tenue) ? [pick(own)] : []));
         return out.some((c) => c.length) ? out : r;
       })), { help: 'invente une mesure' }),
-      button('vide', go(eachRow((r) => r.map(() => []))), { help: 'efface la mesure' }),
+      button(simple ? 'efface' : 'vide', go(eachRow((r) => r.map(() => []))), { help: 'efface la mesure' }),
     );
-    top.push(line('bouge', ...move));
-    if (M.enOption.includes(piste)) top.push(line('piste', button('retirer', () => change(() => { state.out[piste] = true; }), { help: 'enlève cette piste' })));
+    top.push(line(simple ? '' : 'bouge', ...move));
+    if (simple) return [...top, makeGrid()];
+    top.push(line('piste', button('retirer', () => removeTrack(piste), { help: 'enlève cette piste' })));
     top.push(line('', button('fermer', () => openEditor(piste))));
     const head = Object.assign(document.createElement('div'), { className: 'row' });
     head.append(...top);
 
+    function makeGrid() {
     const grid = Object.assign(document.createElement('div'), { className: 'grid' });
     grid.style.setProperty('--n', v.steps);
     for (const r of rows) {
@@ -759,8 +806,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       painting = { add: !cell.classList.contains('full'), seen: new Set() };
       paint(cell);
     });
+    return grid;
+    }
     const tools = line('outils', ...toolsOf(piste).map((id) => button(M.outils[id].nom, () => toggleTool(piste, id), { on: !!state.mods[piste]?.some((m) => m.id === id), help: M.outils[id].aide })));
-    box.replaceChildren(head, grid, tools);
+    return [head, makeGrid(), tools];
   }
   function paint(cell) {
     if (!painting || !cell || painting.seen.has(cell)) return;
@@ -781,7 +830,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // colonne en train de jouer
   let nowStep = -1;
   function lightGrid(pos) {
-    const grid = open && blocks[open].querySelector('.grid');
+    const grid = open && editorBox()?.querySelector('.grid');
     if (!grid || pos < 0) return;
     let speed = 1;
     if (open === 'arp') speed = +S.mini(valueText('vitesse').slice(1, -1)).queryArc(Math.floor(pos), Math.floor(pos) + 1)[0]?.value || 1;
@@ -855,6 +904,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       for (const h of pat ? pat.queryArc(cycle, cycle + 1) : []) {
         if (!h.hasOnset()) continue;
         const lane = lanes[name] ? lanes[name](h.value) : S.valueToMidi(h.value, 36);
+        if (card.only != null && lane !== card.only) continue;
         const begin = h.whole.begin.valueOf(), end = begin + (h.whole.end.valueOf() - begin);
         seen.set(`${begin}/${lane}`, { begin, end, lane });
       }
@@ -870,7 +920,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const bars = [];
     for (let c = Math.max(0, Math.floor(from) - 1); c < to; c++) bars.push(notesOf(card, c));
     let lo = 0, hi = card.name === 'drums' ? 3 : 7;
-    if (!lanes[card.name]) {
+    if (card.only != null) lo = hi = card.only;
+    else if (!lanes[card.name]) {
       lo = Infinity; hi = -Infinity;
       for (const b of bars) for (const n of b.notes) { lo = Math.min(lo, n.lane); hi = Math.max(hi, n.lane); }
       if (lo > hi) { lo = card.lo ?? 0; hi = card.hi ?? 1; }
@@ -899,61 +950,166 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
 
   // ================================================================ téléphone
-  // une piste à la fois : onglets ou glissement du doigt pour changer
-  let phone = false, page = 'bassline';
-  const PAGES = ['mix', ...PISTES];
+  // le code est un décor en haut ; dessous, une seule chose à la fois
+  let phone = false, page = 'drums', tab = 'sons', allTools = false;
+  const rows = {};            // son -> { row, card }
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const tap = (label, act, className = '') => { const b = el('button', { type: 'button', className }, ...[label].flat()); b.addEventListener('click', act); return b; };
+  const trackFor = (a) => (a.element ? 'drums' : a.id);
+
+  function buildPad() {
+    for (const a of M.ajouts) {
+      const canvas = el('canvas');
+      canvas.setAttribute('aria-hidden', 'true');
+      const main = tap([el('span', { className: 'name' }), canvas], () => { page = trackFor(a); toggleSound(a); drawPad(); }, 'sound');
+      const more = tap('changer', () => openTrack(trackFor(a)), 'more');
+      const row = el('div', { className: 'son' }, main, more);
+      $('home').append(row);
+      const card = (cards['son-' + a.id] = { canvas, name: trackFor(a), only: a.element ? M.batterie[{ kick: 'bd', clap: 'cp', charley: 'hh', shaker: 'sh' }[a.id]] : null, mini: true, cache: new Map(), lo: null, hi: null });
+      rows[a.id] = { a, row, main, more, card };
+      const chip = tap(a.nom, () => { toggleSound(a); drawPad(); });
+      rows[a.id].chip = chip;
+      $('chips').append(chip);
+    }
+    const input = $('pfilter');
+    input.addEventListener('input', () => moveFilter(+input.value));
+  }
+  let lastMove = 0;
+  function moveFilter(x) {
+    if (performance.now() - lastMove > 500) remember();
+    lastMove = performance.now();
+    clearInterval(glide); glide = null; held = null;
+    setSlider('filtre', fromKnob(M.curseurs.filtre, x));
+    done('filter');
+  }
+  function drawPad() {
+    for (const { a, main, more, row, chip } of Object.values(rows)) {
+      const on = isOn(a);
+      row.classList.toggle('on', on);
+      main.firstChild.textContent = (on ? '' : '+ ') + a.nom;
+      main.setAttribute('aria-pressed', on);
+      more.hidden = !on;
+      chip.textContent = (on ? '' : '+ ') + a.nom;
+      chip.setAttribute('aria-pressed', on);
+    }
+    for (const p of PISTES) blocks[p].classList.toggle('page', p === page);
+    if (phone && state.out[page]) { const p = PISTES.find((x) => !state.out[x]); if (p) setPage(p); }
+  }
   function setPage(name) {
     page = name;
-    for (const p of PISTES) blocks[p]?.classList.toggle('page', p === name);
-    document.body.classList.toggle('mix', name === 'mix');
-    if (!phone) return;
-    finishTyping();
-    if (open && open !== name) { if (name === 'mix' || state.out[name]) openEditor(open); else openEditor(name); }
-    scrollTo(0, 0);
-    sizeCards();
-    drawTabs();
+    for (const p of PISTES) blocks[p].classList.toggle('page', p === name);
+    if (phone) finishTyping();
   }
-  function drawTabs(ver = timeline.at(-1)?.ver) {
-    if (!phone || !ver) return;
-    if (state.out[page]) return setPage('bassline');
-    $('tabs').replaceChildren(...PAGES.map((p) => {
-      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: p === 'mix' ? 'mix' : state.out[p] ? '+mélo' : (ver.mute[p] ? '_' : '') + p });
-      b.setAttribute('aria-current', p === page);
-      b.classList.toggle('off', hidden.has(p));
-      b.addEventListener('click', () => {
-        if (hidden.has(p)) return;
-        if (state.out[p]) toggleTrack(p); else setPage(p);
-      });
+  function openTrack(piste) {
+    open = piste; bar = 0; tab = 'sons'; allTools = false;
+    if (piste !== 'mix') setPage(piste);
+    $('home').hidden = true;
+    $('track').hidden = false;
+    done('open');
+    drawTrack();
+    coach();
+  }
+  function closeTrack() {
+    open = null;
+    $('track').hidden = true;
+    $('home').hidden = false;
+    sizeCards();
+    drawPad();
+    coach();
+  }
+  function drawTrack() {
+    if (!phone || !open || painting) return;
+    const piste = open;
+    if (piste !== 'mix' && (state.out[piste] || hidden.has(piste))) return closeTrack();
+    const head = el('div', { className: 'head' }, tap('‹ retour', closeTrack), el('b', { textContent: M.noms[piste] }));
+    if (piste === 'mix') {
+      $('track').classList.remove('notes');
+      return $('track').replaceChildren(head, ...[['tempo', 'lent', 'rapide'], ['espace', 'sec', 'lointain'], ['crasse', 'propre', 'sale']].map(([k, a, b]) => {
+        const c = M.curseurs[k], input = el('input', { type: 'range', min: 0, max: 1, step: 'any' });
+        input.value = toKnob(c, sliders[k].value);
+        input.setAttribute('aria-label', c.nom);
+        input.addEventListener('input', () => { if (performance.now() - lastMove > 500) remember(); lastMove = performance.now(); setSlider(k, fromKnob(c, +input.value)); });
+        return el('div', { className: 'setting' }, el('b', { textContent: c.nom }), el('div', {}, el('span', { textContent: a }), input, el('span', { textContent: b })));
+      }), el('a', { href: $('source').href, target: '_blank', rel: 'noopener', textContent: 'code source' }));
+    }
+    head.append(tap('retirer', () => { removeTrack(piste); closeTrack(); }));
+    const tabs = el('div', { className: 'subtabs' }, ...[['sons', 'changer'], ['notes', piste === 'drums' || piste === 'chops' ? 'dessiner le rythme' : 'dessiner les notes'], ['effets', 'effets']].map(([id, label]) => {
+      const b = tap(label, () => { tab = id; drawTrack(); coach(); });
+      b.setAttribute('aria-pressed', tab === id);
       return b;
     }));
-    $('mute').textContent = state.mute[page] ? 'remets' : 'coupe';
-    $('mute').disabled = document.querySelector('[data-key=e]').disabled = page === 'mix';
+    $('track').classList.toggle('notes', tab === 'notes');
+    let body;
+    if (tab === 'notes') body = editorParts(true);
+    else if (tab === 'effets') {
+      const first = ['delay', 'echo', 'harmonie', 'octave', 'module', 'trem', 'vowel', 'laser', 'ply', 'crush', 'swing', 'iter'];
+      const ids = toolsOf(piste).sort((a, b) => (first.indexOf(a) + 99) % 99 - (first.indexOf(b) + 99) % 99), some = allTools ? ids : ids.filter((id, i) => i < 8 || state.mods[piste]?.some((m) => m.id === id));
+      body = [el('div', { className: 'effects' }, ...some.map((id) => {
+        const o = M.outils[id], b = tap([el('b', { textContent: o.nom }), el('span', { textContent: o.aide })], () => toggleTool(piste, id));
+        b.setAttribute('aria-pressed', !!state.mods[piste]?.some((m) => m.id === id));
+        return b;
+      })), ...(allTools ? [] : [tap(`voir les ${ids.length} effets`, () => { allTools = true; drawTrack(); }, 'all')])];
+    } else {
+      const ids = M.blocs.find((b) => b.piste === piste).lignes.flatMap(split).filter((p) => p.kind === '').map((p) => p.name);
+      body = [el('div', { className: 'values' }, ...ids.map((id) => {
+        const opts = M.valeurs[id], off = state.off[id];
+        return tap([el('b', { textContent: M.noms[id] }), el('span', { textContent: off ? 'absent, touche pour ajouter' : state.g[id] ? 'dessiné par toi' : opts[state.v[id]][1] }), el('i', { textContent: off ? '+' : `${state.v[id] + 1}/${opts.length}` })],
+          () => { if (off) toggleSound(M.ajouts.find((a) => a.id === id)); else nextValue(id); });
+      }))];
+    }
+    const old = $('track').querySelector('.body'), top = old?.dataset.tab === tab ? old.scrollTop : 0;
+    const box = el('div', { className: 'body editor' }, ...body);
+    box.dataset.tab = tab;
+    $('track').replaceChildren(head, tabs, box);
+    box.scrollTop = top;
   }
   function layout() {
+    const was = phone;
+    if (was !== small.matches && open) { if (was) closeTrack(); else openEditor(open); }
     phone = small.matches;
     CYCLES = phone ? 2 : 4;
     document.body.classList.toggle('phone', phone);
-    $('tabs').hidden = !phone || !everPlayed;
-    if (phone) setPage(page); else if (everPlayed) sizeCards();
+    $('pad').hidden = !phone || !everPlayed;
+    $('keys').hidden = phone || !everPlayed;
+    if (everPlayed) sizeCards();
+    coach();
   }
   small.addEventListener('change', layout);
-  let swipe = null, swiped = false;
-  $('screen').addEventListener('pointerdown', (e) => {
-    swiped = false;
-    swipe = phone && everPlayed && !e.target.closest('input, .grid') ? { x: e.clientX, y: e.clientY } : null;
-  });
-  $('screen').addEventListener('pointerup', (e) => {
-    if (!swipe) return;
-    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-    swipe = null;
-    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
-    swiped = true;
-    const there = PAGES.filter((p) => !state.out[p] && !hidden.has(p)), i = there.indexOf(page) + (dx < 0 ? 1 : -1);
-    if (there[i]) setPage(there[i]);
-  });
-  $('screen').addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
-  $('mute').addEventListener('click', () => { if (page !== 'mix') toggleTrack(page); });
-  $('keys').addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------------------------------------------------------------- petit guide
+  // une phrase à la fois ; chaque geste réussi amène la suivante
+  const steps = [
+    { ok: () => M.ajouts.some(isOn), text: () => 'l’écran est vide : touche un son pour commencer', aim: () => ['kick'] },
+    { ok: () => M.ajouts.filter(isOn).length > 1, text: () => 'ça joue ! ajoute un autre son', aim: () => ['bassline', 'charley'] },
+    { ok: () => used.filter, text: () => (phone && open && tab === 'notes' ? 'touche les cases pour poser des notes, puis « retour »' : phone ? 'glisse la barre bleue du bas : le son s’ouvre' : 'glisse la barre bleue « filtre » : le son s’ouvre'), aim: () => ['filter'] },
+    { ok: () => used.change, text: () => (!phone ? 'clique sur un mot du code pour le changer, ou sur les petits carrés pour dessiner tes notes' : open ? 'touche une ligne : elle change' : 'touche « changer » à côté d’un son'), aim: () => (phone && !open ? ['more'] : []) },
+    { ok: () => used.drop, text: () => 'maintenant, touche drop', aim: () => ['drop'] },
+  ];
+  let step = 0, coachOff = false;
+  function done(what) { if (!used[what]) { used[what] = true; coach(); } }
+  function coach() {
+    for (const e of document.querySelectorAll('.aim')) e.classList.remove('aim');
+    const box = $('coach');
+    if (!everPlayed || coachOff) { box.hidden = true; return; }
+    while (step < steps.length && steps[step].ok()) step++;
+    box.hidden = false;
+    if (step === steps.length) {
+      $('coach-text').textContent = 'à toi de jouer : ajoute, change, dessine';
+      coachOff = true;
+      setTimeout(() => { box.hidden = true; if (phone) sizeCards(); }, 5000);
+      return;
+    }
+    $('coach-text').textContent = steps[step].text();
+    for (const t of steps[step].aim()) {
+      if (t === 'filter') $('filter-row').classList.add('aim');
+      else if (t === 'drop') document.querySelectorAll('[data-key=d]').forEach((b) => b.classList.add('aim'));
+      else if (t === 'more') Object.values(rows).find((r) => isOn(r.a))?.more.classList.add('aim');
+      else if (!isOn(rows[t].a)) { rows[t].main.classList.add('aim'); rows[t].chip.classList.add('aim'); break; }
+    }
+  }
+  $('coach-close').addEventListener('click', () => { coachOff = true; coach(); if (phone) sizeCards(); });
+  $('pplay').addEventListener('click', () => toggle());
+  $('pmix').addEventListener('click', () => (open === 'mix' ? closeTrack() : openTrack('mix')));
 
   // appel, écran verrouillé… : le son reprend au prochain contact
   addEventListener('pointerdown', () => { if (playing && ctx.state !== 'running') ctx.resume(); });
@@ -974,7 +1130,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     }
     light(on);
     if (anchor) lightGrid(pos);
-    if (anchor) for (const c of Object.values(cards)) if (!shownHidden.has(c.name) && (!phone || c.name === page)) drawCard(c, pos);
+    if (anchor) for (const c of Object.values(cards)) if ((phone ? c.mini && !$('home').hidden : !c.mini && !shownHidden.has(c.name))) drawCard(c, pos);
     requestAnimationFrame(frame);
   }
   // indépendant de l'affichage : marche même si l'onglet est en arrière-plan
@@ -992,9 +1148,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const resumed = ctx.resume(); // dans le geste même : exigé par iPhone
     document.body.classList.remove('waiting');
     $('idle').hidden = true;
-    $('stage').hidden = $('keys').hidden = false;
-    $('tabs').hidden = !phone;
-    $('play-label').textContent = 'arrête';
+    $('stage').hidden = false;
+    $('pad').hidden = !phone;
+    $('keys').hidden = phone;
+    $('play-label').textContent = $('pplay').textContent = 'arrête';
     sizeCards();
     if (!everPlayed) startTyping(partsIn([$('stage')]));
     if (!everPlayed && IPHONE) {
@@ -1003,6 +1160,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       setTimeout(() => { $('notice').hidden = true; }, 8000);
     }
     everPlayed = true;
+    drawPad();
+    coach();
     await resumed;
     if (!playing) return;
     events = [];
@@ -1030,7 +1189,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     dropBar = null;
     for (const c of Object.values(cards)) c.cache.clear();
     if (wasBuilding) commit(); else if (!ver.els) show(ver);
-    $('play-label').textContent = 'joue';
+    $('play-label').textContent = $('pplay').textContent = 'joue';
   }
   const toggle = () => (playing ? stop() : play());
 
@@ -1040,8 +1199,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); return; }
     if (e.repeat || !everPlayed) return;
-    const digit = e.code.match(/^(?:Digit|Numpad)([1-5])$/); // marche aussi sur clavier français
-    if (digit) return toggleTrack(PISTES[digit[1] - 1]);
+    const digit = e.code.match(/^(?:Digit|Numpad)([1-8])$/); // marche aussi sur clavier français
+    if (digit) return toggleSound(M.ajouts[digit[1] - 1]);
     const key = e.key.toLowerCase();
     if (key === 'f') filterDown(); else actions[key]?.();
   });
@@ -1050,10 +1209,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (e.key.toLowerCase() === 'f') filterUp();
   });
   addEventListener('blur', filterUp);
-  $('screen').addEventListener('click', () => { if (!everPlayed) play(); });
+  document.addEventListener('click', () => { if (!everPlayed) play(); });
   $('play').addEventListener('click', toggle);
-  for (const b of document.querySelectorAll('#keys [data-key]')) b.addEventListener('click', () => actions[b.dataset.key]());
-  $('add').addEventListener('click', () => toggleTrack('lead'));
+  for (const b of document.querySelectorAll('#keys [data-key], #pad [data-key]')) b.addEventListener('click', () => actions[b.dataset.key]());
   $('filter').addEventListener('pointerdown', filterDown);
   for (const up of ['pointerup', 'pointercancel']) addEventListener(up, filterUp);
   $('volume').addEventListener('input', () => volume?.gain.setTargetAtTime(loudness($('volume').value), ctx.currentTime, 0.015));
@@ -1081,6 +1239,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     await Promise.all([S.initAudio(), loadSounds(), document.fonts.ready]);
     buildMaster();
     buildScreen();
+    buildPad();
     for (const k of Object.keys(state.sl)) { fill(tokens['~' + k], '', []); }
     await commit();
     if (!timeline.length) throw new Error('code');
@@ -1100,6 +1259,6 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // repères pour les vérifications automatiques
   window.__live = {
     get ctx() { return ctx; }, get gate() { return gate; }, get events() { return events; }, get pos() { return position(); },
-    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, setPage, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, sliders, filters, buildVersion,
+    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, sliders, filters, buildVersion,
   };
 })();

@@ -11,25 +11,35 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<nav id="tabs" hidden></nav>
 <main id="screen">
   <p id="idle"><span id="idle-text">chargement des sons</span><span class="cursor"></span></p>
   <div id="stage" hidden></div>
 </main>
+<p id="coach" role="status" hidden><span id="coach-text"></span><button type="button" id="coach-close" aria-label="masquer l’aide">passer</button></p>
+<p id="notice" role="status" hidden></p>
+<div id="pad" hidden>
+  <div id="home"></div>
+  <div id="track" hidden></div>
+  <div id="filter-row"><label for="pfilter">sourd</label><input id="pfilter" type="range" min="0" max="1" step="any" aria-label="filtre"><span>brillant</span></div>
+  <div id="big">
+    <button type="button" id="pplay">arrête</button>
+    <button type="button" data-key="d">drop</button>
+    <button type="button" data-key="r">surprise</button>
+    <button type="button" data-key="z">annule</button>
+    <button type="button" id="pmix">réglages</button>
+  </div>
+</div>
 <footer id="keys" hidden>
-  <p id="notice" role="status" hidden></p>
+  <div id="chips"></div>
   <button id="play" type="button"><b>espace</b> <span id="play-label">joue</span></button>
-  <button id="mute" class="tel" type="button">coupe</button>
-  <span class="pc"><b>1 2 3 4</b> pistes</span>
-  <button id="add" class="pc" type="button"><b>5</b> mélo</button>
-  <button type="button" data-key="e"><b>e</b> grille</button>
-  <button id="filter" type="button"><b>f</b> <span class="pc">maintenue : </span>filtre</button>
+  <button type="button" data-key="e"><b>e</b> dessine les notes</button>
+  <button id="filter" type="button"><b>f</b> maintenue : filtre</button>
   <button type="button" data-key="d"><b>d</b> drop</button>
-  <button type="button" data-key="r"><b>r</b> hasard</button>
-  <button type="button" data-key="z"><b>z</b> retour</button>
-  <button type="button" data-key="b"><b>b</b> build</button>
-  <button type="button" data-key="h" class="pc"><b>h</b> masque</button>
-  <label class="pc"><b>volume</b> <input id="volume" type="range" min="0" max="1" step="any" value=".6"></label>
+  <button type="button" data-key="r"><b>r</b> surprise</button>
+  <button type="button" data-key="z"><b>z</b> annule</button>
+  <button type="button" data-key="b"><b>b</b> exemple</button>
+  <button type="button" data-key="h"><b>h</b> masque</button>
+  <label><b>volume</b> <input id="volume" type="range" min="0" max="1" step="any" value=".6"></label>
   <a id="source" href="https://github.com/sandevisproject/labo/tree/main/live-5c468c5eed" target="_blank" rel="noopener">code source</a>
 </footer>
 <div id="hint" role="tooltip" hidden></div>
