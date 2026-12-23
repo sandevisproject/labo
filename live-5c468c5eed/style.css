@@ -251,3 +251,19 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .pair { display: flex; gap: 4px; }
 #pad .values .pair button:first-child { flex: 1; }
 #pad .values .pair button:last-child { display: block; flex: 0 0 42px; padding: 0; text-align: center; border-color: var(--sel); }
+
+/* ------------------------------------------------ choisir un son */
+.options { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: 4px; grid-column: 1 / -1; }
+#pad .options button, #keys #song .options button { min-height: 40px; padding: .3em .7em; line-height: 1.2; text-align: left; white-space: normal; border: 1px solid #fff; }
+.phone .options, .phone .kinds, #pad .effects { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#track h3 { margin: .7em 0 .3em; font-size: 14px; }
+#track h3:first-child { margin-top: 0; }
+#pad .ok, #keys #song .ok { background: #fff; color: var(--bg); border-color: #fff; font-weight: 700; }
+#keys #part .values { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(24em, 1fr)); }
+#keys #song .values .pair button:first-child { flex: 1; display: flex; gap: 1em; align-items: center; }
+#part .values i { font-style: normal; margin-left: auto; font-size: .85em; }
+#pad .options button, #pad #song .kinds button, #pad .effects button { min-height: 42px; padding: 2px; text-align: center; font-size: clamp(11.5px, 3.5vw, 14px); }
+#part hr { grid-column: 1 / -1; width: 100%; margin: .2em 0; border: 0; border-top: 1px solid var(--sel); }
+#keys #song .kinds button { text-align: center; }
+.sheet #library div:last-child { margin-bottom: 0; }
+.parting #song #add-part.first { display: none; }

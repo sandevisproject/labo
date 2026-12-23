@@ -354,11 +354,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     chaining = false;
     replan();
     drawSong();
-    say(`« ${partName(state.cur)} » tourne en boucle pendant que tu la modifies`);
+    say(`${partName(state.cur)} en boucle`);
   }
   function toggleChain() {
     if (!ready || !everPlayed) return;
-    if (state.parts.length < 2) { if (panel !== 'ajout') openPart('ajout'); return say(fresh() ? 'crée d’abord une partie' : 'ajoute d’abord une autre partie'); }
+    if (state.parts.length < 2) { if (panel !== 'ajout') openPart('ajout'); return undefined; }
     done('chain');
     endBuild();
     chaining = !chaining;
@@ -461,7 +461,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       scroll.append(chip(on ? [partName(i) + ' ', el('span', { className: 'count' })] : partName(i), () => { closePart(); goTo(i); }, on, 'p' + i));
       if (on) scroll.append(chip('options', () => { stay(); openPart('partie'); }, panel === 'partie', 'regler', { className: 'tune' }));
     });
-    const label = fresh() ? [el('b', { textContent: '+ crée ta première partie' }), el('span', { textContent: 'intro, trame, montée, drop…' })] : state.parts.length > 1 ? '+' : '+ partie';
+    const label = fresh() ? '+ crée ta première partie' : state.parts.length > 1 ? '+' : '+ partie';
     scroll.append(chip(label, () => openPart('ajout'), panel === 'ajout', 'plus', { id: 'add-part', className: fresh() ? 'first' : '', ariaLabel: fresh() ? null : 'ajouter une partie' }));
     $('strip').replaceChildren(scroll, ...(state.parts.length < 2 ? [] : [chip('enchaîne', toggleChain, chaining, 'chain', { id: 'chain' })]));
     count = '';
@@ -472,11 +472,15 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     document.body.classList.toggle('parting', !!panel);
     $('part').hidden = !panel;
     if (panel === 'ajout') {
-      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: fresh() ? 'tu commences par quoi ?' : 'ajoute la suite' }), tap('fermer', closePart)),
-        el('div', { className: 'kinds' }, ...M.parties.map((k) => tap([el('b', { textContent: k.nom }), el('span', { textContent: k.aide })], () => addPart(k.id)))));
+      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: fresh() ? 'par quoi tu commences ?' : 'la suite' }), tap('fermer', closePart)),
+        el('div', { className: 'kinds' }, ...M.parties.map((k) => Object.assign(tap(k.nom, () => addPart(k.id)), { title: k.aide }))));
     } else if (panel === 'style') {
-      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: 'choisis un style' }), tap('fermer', closePart)),
-        el('div', { className: 'kinds' }, ...M.styles.map((st) => chip([el('b', { textContent: st.nom }), el('span', { textContent: st.aide })], () => applyStyle(st.id), lastStyle === st.id, 'style-' + st.id))));
+      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: 'style' }), tap('fermer', closePart)),
+        el('div', { className: 'kinds' }, ...M.styles.map((st) => chip(st.nom, () => applyStyle(st.id), lastStyle === st.id, 'style-' + st.id))));
+    } else if (panel === 'choix') {
+      if (!present(sound)) return closePart();
+      if (!sliding) $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: M.choix[sound.id][0] }), el('div', { className: 'pair' },
+        tap('retirer', () => { removeSound(sound); closePart(); }), tap('dessiner', () => { closePart(); if (open !== trackFor(sound)) openEditor(trackFor(sound)); }), tap('c’est bon', closePart, 'ok'))), ...choiceParts(sound));
     } else if (panel === 'mix') {
       if (!sliding) $('part').replaceChildren(...mixParts(chip));
     } else if (panel === 'partie') {
@@ -495,8 +499,70 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     coach();
   }
 
+  // ---------------------------------------------------------------- choisir un son
+  let sound = null;           // le son qu'on est en train de choisir
+  const present = (a) => (a.element ? !state.out.drums && !state.off[a.id] : !state.out[a.id]);
+  function chooseSound(a) {
+    if (phone) return openTrack(trackFor(a), a);
+    stay();
+    sound = a;
+    panel = 'choix';
+    drawSong();
+  }
+  // un geste sur un son : absent, on l'ajoute et on choisit lequel
+  function touchSound(a, again) {
+    const was = isOn(a);
+    if (was && again) return chooseSound(a);
+    toggleSound(a);
+    drawPad();
+    if (!was) { preview(a); chooseSound(a); } else if (panel === 'choix' && sound === a) closePart();
+  }
+  function removeSound(a) {
+    if (!a.element) return removeTrack(a.id);
+    change(() => {
+      state.off[a.id] = true;
+      if (M.ajouts.every((x) => !x.element || state.off[x.id])) state.out.drums = true;
+    });
+  }
+  function pickValue(id, i) {
+    change(() => { done('change'); delete state.g[id]; state.v[id] = i; });
+    if (M.choix[sound.id][1] === id) preview(sound);
+    if (!playing) play();
+    if (phone) drawTrack(); else drawSong();
+  }
+  // fait entendre le son tout de suite, sans attendre la mesure suivante
+  function preview(a) {
+    if (!playing || !gate) return;
+    const text = valueText(M.choix[a.id][1]).replace(/"/g, ''), base = M.bases[state.cle], vol = sliders['v_' + a.id].value;
+    const drum = { kick: 'bd', clap: 'cp', charley: 'hh', shaker: 'sh' }[a.id];
+    const notes = drum ? [{ s: drum, n: +text, gain: 0.9 }]
+      : a.id === 'chops' ? [{ s: text, note: base.hauteur, begin: 0, end: 0.25, gain: 0.8 }]
+        : text.split(',').map((s) => ({ s, note: base.hauteur + (a.id === 'bassline' ? -3 : 33), gain: 0.7, cutoff: Math.max(1200, sliders.filtre.value), release: 0.1 }));
+    for (const n of notes) Promise.resolve(S.superdough({ ...n, postgain: vol }, ctx.currentTime + 0.03, 0.25)).catch((e) => console.warn(e));
+  }
+  // les choix d'un son, tous visibles
+  function choiceParts(a) {
+    const [, first, second, ...others] = M.choix[a.id];
+    const list = (id, title) => [el('h3', { textContent: title }), el('div', { className: 'options' }, ...M.valeurs[id].map(([, nom], i) => {
+      const b = tap(nom, () => pickValue(id, i));
+      b.setAttribute('aria-pressed', !state.g[id] && state.v[id] === i);
+      return b;
+    }), ...(state.g[id] ? [Object.assign(tap('dessiné par toi', () => {}), { ariaPressed: 'true' })] : []))];
+    return [
+      ...list(first, 'son'),
+      ...list(second, a.element || a.id === 'chops' ? 'rythme' : 'notes'),
+      el('h3', { textContent: 'réglages' }),
+      el('div', { className: 'values' }, ...others.map((id) => {
+        const opts = M.valeurs[id], next = (by) => { nextValue(id, by); if (!phone) drawSong(); };
+        const back = tap('‹', () => next(-1));
+        back.setAttribute('aria-label', 'revient au précédent');
+        return el('div', { className: 'pair' }, tap([el('b', { textContent: M.noms[id] }), el('span', { textContent: opts[state.v[id]][1] }), el('i', { textContent: `${state.v[id] + 1}/${opts.length}` })], () => next(1)), back);
+      }), knob('v_' + a.id, 'volume')),
+    ];
+  }
+
   // un curseur avec son nom, utilisable partout
-  function knob(name, label, low = '', high = '') {
+  function knob(name, label) {
     const c = M.curseurs[name], input = el('input', { type: 'range', min: 0, max: 1, step: 'any' });
     input.value = toKnob(c, sliders[name].value);
     input.setAttribute('aria-label', label);
@@ -506,7 +572,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       lastMove = performance.now();
       setSlider(name, fromKnob(c, +input.value));
     });
-    return el('div', { className: 'knob' }, el('b', { textContent: label }), el('span', { textContent: low }), input, el('span', { textContent: high }));
+    return el('div', { className: 'knob' }, el('b', { textContent: label }), input);
   }
   function mixParts(chip) {
     const row = (label, ...kids) => el('div', { className: 'row' }, el('b', { textContent: label }), ...kids);
@@ -514,12 +580,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const here = M.ajouts.filter((a) => state.parts.some((_, i) => { const b = bodyOf(i); return a.element ? !b.out.drums && !b.off[a.id] : !b.out[a.id]; }));
     return [
       el('div', { className: 'head' }, el('b', { textContent: 'mix' }), tap('fermer', closePart)),
-      el('h3', { textContent: 'volume de chaque son' }),
       ...(here.length ? here.map((a) => knob('v_' + a.id, a.nom)) : [el('span', { textContent: 'ajoute d’abord un son' })]),
-      el('h3', { textContent: 'tout le morceau' }),
-      knob('tempo', 'tempo', 'lent', 'rapide'), knob('espace', 'réverbération', 'sec', 'loin'), knob('crasse', 'saturation', 'propre', 'sale'),
+      el('hr'),
+      knob('tempo', 'tempo'), knob('espace', 'réverb'), knob('crasse', 'saturation'),
       row('humeur', ...M.gammes.map((g, i) => chip(g.nom, () => { set('gamme', i); drawSong(); }, state.gamme === i, 'gamme' + i))),
-      row('note de base', ...M.bases.map((b, i) => chip(b.nom, () => { set('cle', i); drawSong(); }, state.cle === i, 'cle' + i))),
+      row('note', ...M.bases.map((b, i) => chip(b.nom, () => { set('cle', i); drawSong(); }, state.cle === i, 'cle' + i))),
       ...(phone ? [el('a', { href: $('source').href, target: '_blank', rel: 'noopener', textContent: 'code source' })] : []),
     ];
   }
@@ -603,7 +668,6 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       for (const k of ['filtre', 'espace', 'crasse']) setSlider(k, st[k]);
     });
     drawSong();
-    say(`style ${st.nom}. Touche encore pour une autre version, « annule » pour revenir`);
   }
   function undo() {
     if (!ready || !history.length) return;
@@ -1306,20 +1370,19 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   const rows = {};            // son -> { row, card }
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const tap = (label, act, className = '') => { const b = el('button', { type: 'button', className }, ...[label].flat()); b.addEventListener('click', act); return b; };
-  const NEEDS = { pompe: 'kick', kickson: 'kick', clapson: 'clap', charleyson: 'charley', shakerson: 'shaker' };
   const trackFor = (a) => (a.element ? 'drums' : a.id);
 
   function buildPad() {
     for (const a of M.ajouts) {
       const canvas = el('canvas');
       canvas.setAttribute('aria-hidden', 'true');
-      const main = tap([el('span', { className: 'name' }), canvas], () => { page = trackFor(a); toggleSound(a); drawPad(); }, 'sound');
-      const more = tap('modifier', () => openTrack(trackFor(a)), 'more');
+      const main = tap([el('span', { className: 'name' }), canvas], () => { page = trackFor(a); touchSound(a); }, 'sound');
+      const more = tap('modifier', () => chooseSound(a), 'more');
       const row = el('div', { className: 'son' }, main, more);
       $('home').append(row);
       const card = (cards['son-' + a.id] = { canvas, name: trackFor(a), only: a.element ? M.batterie[{ kick: 'bd', clap: 'cp', charley: 'hh', shaker: 'sh' }[a.id]] : null, mini: true, cache: new Map(), lo: null, hi: null });
       rows[a.id] = { a, row, main, more, card };
-      const chip = tap(a.nom, () => { toggleSound(a); drawPad(); });
+      const chip = tap(a.nom, () => touchSound(a, true));
       rows[a.id].chip = chip;
       $('chips').append(chip);
     }
@@ -1352,7 +1415,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     for (const p of PISTES) blocks[p].classList.toggle('page', p === name);
     if (phone) finishTyping();
   }
-  function openTrack(piste) {
+  function openTrack(piste, a) {
+    sound = a ?? M.ajouts.find((x) => trackFor(x) === piste && isOn(x)) ?? M.ajouts.find((x) => trackFor(x) === piste);
     open = piste; bar = 0; tab = 'sons'; allTools = false;
     if (panel) closePart();
     setPage(piste);
@@ -1374,8 +1438,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   function drawTrack() {
     if (!phone || !open || painting) return;
     const piste = open;
-    if (state.out[piste] || hidden.has(piste)) return closeTrack();
-    const head = el('div', { className: 'head' }, tap('‹ retour', closeTrack), el('b', { textContent: M.noms[piste] }));
+    if (state.out[piste] || hidden.has(piste) || !present(sound)) return closeTrack();
+    if (sliding && tab === 'sons') return;
+    const head = el('div', { className: 'head' }, tap('c’est bon', closeTrack, 'ok'), el('b', { textContent: sound.nom }));
     if (piste === 'mix') {
       $('track').classList.remove('notes');
       return $('track').replaceChildren(head, ...[['tempo', 'lent', 'rapide'], ['espace', 'sec', 'lointain'], ['crasse', 'propre', 'sale']].map(([k, a, b]) => {
@@ -1386,8 +1451,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         return el('div', { className: 'setting' }, el('b', { textContent: c.nom }), el('div', {}, el('span', { textContent: a }), input, el('span', { textContent: b })));
       }), el('a', { href: $('source').href, target: '_blank', rel: 'noopener', textContent: 'code source' }));
     }
-    head.append(tap('retirer', () => { removeTrack(piste); closeTrack(); }));
-    const tabs = el('div', { className: 'subtabs' }, ...[['sons', 'choisir'], ['notes', piste === 'drums' || piste === 'chops' ? 'dessiner le rythme' : 'dessiner les notes'], ['effets', 'effets']].map(([id, label]) => {
+    head.append(tap('retirer', () => { removeSound(sound); closeTrack(); }));
+    const tabs = el('div', { className: 'subtabs' }, ...[['sons', 'choisir'], ['notes', 'dessiner'], ['effets', 'effets']].map(([id, label]) => {
       const b = tap(label, () => { tab = id; drawTrack(); coach(); });
       b.setAttribute('aria-pressed', tab === id);
       return b;
@@ -1399,19 +1464,12 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       const first = ['delay', 'echo', 'harmonie', 'octave', 'module', 'trem', 'vowel', 'laser', 'ply', 'crush', 'swing', 'iter'];
       const ids = toolsOf(piste).sort((a, b) => (first.indexOf(a) + 99) % 99 - (first.indexOf(b) + 99) % 99), some = allTools ? ids : ids.filter((id, i) => i < 8 || state.mods[piste]?.some((m) => m.id === id));
       body = [el('div', { className: 'effects' }, ...some.map((id) => {
-        const o = M.outils[id], b = tap([el('b', { textContent: o.nom }), el('span', { textContent: o.aide })], () => toggleTool(piste, id));
+        const o = M.outils[id], b = tap(o.nom, () => toggleTool(piste, id));
         b.setAttribute('aria-pressed', !!state.mods[piste]?.some((m) => m.id === id));
         return b;
-      })), ...(allTools ? [] : [tap(`voir les ${ids.length} effets`, () => { allTools = true; drawTrack(); }, 'all')])];
+      })), ...(allTools ? [] : [tap('plus d’effets', () => { allTools = true; drawTrack(); }, 'all')])];
     } else {
-      const ids = M.blocs.find((b) => b.piste === piste).lignes.flatMap(split).filter((p) => p.kind === '').map((p) => p.name)
-        .filter((id) => !state.off[id] && !(NEEDS[id] && state.off[NEEDS[id]]));
-      body = [el('div', { className: 'values' }, ...ids.map((id) => {
-        const opts = M.valeurs[id];
-        const back = tap('‹', () => nextValue(id, -1));
-        back.setAttribute('aria-label', 'revient au précédent');
-        return el('div', { className: 'pair' }, tap([el('b', { textContent: M.noms[id] }), el('span', { textContent: state.g[id] ? 'dessiné par toi' : opts[state.v[id]][1] }), el('i', { textContent: `${state.v[id] + 1}/${opts.length}` })], () => nextValue(id)), back);
-      }), ...M.ajouts.filter((a) => trackFor(a) === piste && isOn(a)).map((a) => knob('v_' + a.id, piste === 'drums' ? 'vol. ' + a.nom : 'volume')))];
+      body = choiceParts(sound);
     }
     const old = $('track').querySelector('.body'), top = old?.dataset.tab === tab ? old.scrollTop : 0;
     const box = el('div', { className: 'body editor' }, ...body);
@@ -1423,6 +1481,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     const was = phone;
     if (was !== small.matches && open) { if (was) closeTrack(); else openEditor(open); }
     phone = small.matches;
+    if (phone && panel === 'choix') closePart();
     CYCLES = phone ? 2 : 4;
     document.body.classList.toggle('phone', phone);
     $('pad').hidden = !phone || !everPlayed;
@@ -1436,15 +1495,15 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // ---------------------------------------------------------------- petit guide
   // une phrase à la fois ; chaque geste réussi amène la suivante
   const steps = [
-    { ok: () => !fresh(), text: () => (panel === 'ajout' ? 'choisis : une intro, une trame… tu pourras tout changer après' : 'bienvenue ! commence par créer ta première partie'), aim: () => [] },
-    { ok: () => M.ajouts.some(isOn), text: () => phone ? 'touche un son, ou « style » pour un départ tout prêt' : 'ta partie est vide : ajoute un son, ou choisis un « style » tout prêt', aim: () => ['kick'] },
-    { ok: () => M.ajouts.filter(isOn).length > 1, text: () => 'ça joue ! ajoute un autre son', aim: () => ['bassline', 'charley'] },
-    { ok: () => used.filter, text: () => (phone && open && tab === 'notes' ? 'touche les cases pour poser des notes, puis « retour »' : phone ? 'glisse la barre bleue du bas : le son s’ouvre' : 'glisse la barre bleue « filtre » : le son s’ouvre'), aim: () => ['filter'] },
-    { ok: () => used.change, text: () => (!phone ? 'clique sur un mot du code pour le changer, ou sur les petits carrés pour dessiner tes notes' : open ? 'touche une ligne : elle change' : 'touche « modifier » à côté d’un son'), aim: () => (phone && !open ? ['more'] : []) },
-    { ok: () => used.drop, text: () => 'touche « drop » : un silence, puis tout revient', aim: () => ['drop'] },
-    { ok: () => state.parts.length > 1, text: () => (panel === 'ajout' ? 'choisis la suite de ton morceau' : 'ta partie est prête : touche « + partie » pour ajouter la suite'), aim: () => (panel ? [] : ['add-part']) },
-    { ok: () => used.chain, text: () => 'touche « enchaîne » : tes parties se suivent', aim: () => ['chain'] },
-    { ok: () => used.rec, text: () => 'touche « enregistre » pour garder ton morceau', aim: () => ['rec'] },
+    { ok: () => !fresh(), text: () => 'crée ta première partie', aim: () => [] },
+    { ok: () => M.ajouts.some(isOn), text: () => 'ajoute un son, ou un style', aim: () => ['kick'] },
+    { ok: () => M.ajouts.filter(isOn).length > 1, text: () => 'ajoute un autre son', aim: () => ['bassline', 'charley'] },
+    { ok: () => used.filter, text: () => (phone ? 'glisse la barre bleue' : 'glisse la barre « filtre »'), aim: () => ['filter'] },
+    { ok: () => used.change, text: () => (!phone ? 'clique sur un mot du code' : 'touche « modifier »'), aim: () => (phone && !open ? ['more'] : []) },
+    { ok: () => used.drop, text: () => 'touche « drop »', aim: () => ['drop'] },
+    { ok: () => state.parts.length > 1, text: () => 'ajoute une partie', aim: () => (panel ? [] : ['add-part']) },
+    { ok: () => used.chain, text: () => 'touche « enchaîne »', aim: () => ['chain'] },
+    { ok: () => used.rec, text: () => 'enregistre', aim: () => ['rec'] },
   ];
   let step = 0, coachOff = false;
   function done(what) { if (!used[what]) { used[what] = true; coach(); } }
@@ -1466,6 +1525,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       $('coach-text').textContent = 'à toi de jouer !';
       coachOff = true;
       setTimeout(() => { box.hidden = true; if (phone) sizeCards(); }, 5000);
+      return;
+    }
+    if (panel || (phone && open)) { // en plein choix : rien à expliquer
+      box.hidden = true;
       return;
     }
     $('coach-text').textContent = steps[step].text();
@@ -1530,7 +1593,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     sizeCards();
     if (!everPlayed) startTyping(partsIn([$('stage')]));
     if (!everPlayed && IPHONE) {
-      $('notice').textContent = 'pas de son ? vérifie le bouton silencieux et le volume';
+      $('notice').textContent = 'pas de son ? vérifie le mode silencieux';
       $('notice').hidden = false;
       setTimeout(() => { $('notice').hidden = true; }, 8000);
     }
@@ -1592,10 +1655,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   async function record() {
     if (rec) return playing ? stop() : endRecord();
-    if (state.parts.every((_, i) => !weight(bodyOf(i)))) return say('ajoute d’abord un son, puis enregistre');
+    if (state.parts.every((_, i) => !weight(bodyOf(i)))) return say('ajoute d’abord un son');
     if (chaining) { // tout le morceau, du début à la fin
       stop();
-      say('on repart du début, ça s’arrête tout seul à la fin');
+      say('du début à la fin');
     }
     const mine = (rec = { chunks: [], frames: 0 });
     done('rec');
@@ -1620,7 +1683,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         if (rec !== mine) return;
         const s = mine.frames / ctx.sampleRate;
         recLabel(`stop ${clock(s)}`, true);
-        if (s >= LONGEST) { say('une prise dure 5 minutes au maximum'); stop(); }
+        if (s >= LONGEST) { say('5 minutes maximum'); stop(); }
       };
       gate.connect(mine.node);
       if (!playing) await play();
@@ -1629,7 +1692,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       recorderReady = null;
       rec = null;
       recLabel('enregistre', false);
-      say('l’enregistrement ne marche pas dans ce navigateur');
+      say('enregistrement impossible ici');
     }
   }
   async function endRecord() {
@@ -1643,7 +1706,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     await finished;
     gate.disconnect(mine.node);
     const blob = toWav(mine);
-    if (!blob) return say('rien à enregistrer : aucun son n’a joué');
+    if (!blob) return say('aucun son enregistré');
     const d = new Date(), two = (n) => String(n).padStart(2, '0');
     const name = `ma-prod-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}h${two(d.getMinutes())}.wav`;
     if (takeUrl) URL.revokeObjectURL(takeUrl);
@@ -1843,7 +1906,7 @@ ${order.join('\n')}
     if (text === savedText) return;
     songId ??= Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     try { localStorage.setItem(SHELF + songId, JSON.stringify({ at: Date.now(), song })); } catch {
-      if (!shelfBroken) say('cet appareil ne veut pas garder ton morceau : copie son lien');
+      if (!shelfBroken) say('sauvegarde impossible : copie le lien');
       shelfBroken = true;
       return;
     }
@@ -1885,14 +1948,14 @@ ${order.join('\n')}
     if (!ready || !everPlayed) return;
     autosave();
     link = '';
-    $('save-copy').textContent = 'copie le lien du morceau';
+    $('save-copy').textContent = 'copie le lien';
     $('save-link').hidden = true;
     const none = empty();
     $('save-copy').hidden = none;
     $('save-share').hidden = none || !(TOUCH && navigator.share);
-    $('save-info').textContent = none ? 'il est encore vide : ajoute un son et il se gardera tout seul'
-      : shelfBroken ? 'cet appareil ne garde pas les morceaux : copie le lien pour ne pas le perdre'
-        : 'il se garde tout seul sur cet appareil, à chaque changement. Pour l’ouvrir ailleurs, copie son lien';
+    $('save-info').textContent = none ? 'encore vide'
+      : shelfBroken ? 'sauvegarde impossible ici : copie le lien'
+        : 'gardé sur cet appareil';
     drawShelf();
     $('save').showModal();
     if (!none) link = await linkOf(pack());
@@ -1919,8 +1982,8 @@ ${order.join('\n')}
   }
   $('save-copy').addEventListener('click', async () => {
     if (!link) return;
-    try { await navigator.clipboard.writeText(link); $('save-copy').textContent = 'lien copié !'; } catch {
-      $('save-copy').textContent = 'copie ce lien à la main';
+    try { await navigator.clipboard.writeText(link); $('save-copy').textContent = 'copié'; } catch {
+      $('save-copy').textContent = 'copie-le ici';
       Object.assign($('save-link'), { value: link, hidden: false });
       $('save-link').select();
     }
@@ -1942,7 +2005,7 @@ ${order.join('\n')}
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); return; }
     if (e.repeat || !everPlayed) return;
     const digit = e.code.match(/^(?:Digit|Numpad)([1-8])$/); // marche aussi sur clavier français
-    if (digit) return toggleSound(M.ajouts[digit[1] - 1]);
+    if (digit) return touchSound(M.ajouts[digit[1] - 1]);
     const key = e.key.toLowerCase();
     if (key === 'f') filterDown(); else actions[key]?.();
   });
@@ -1985,9 +2048,9 @@ ${order.join('\n')}
     // un lien reçu, sinon le dernier morceau gardé, sinon une page blanche
     let hello = null, broken = false;
     if (location.hash.startsWith('#m=')) {
-      try { setSong(await songIn(location.hash), null); hello = 'pour écouter le morceau reçu'; } catch (e) { console.warn(e); broken = true; }
+      try { setSong(await songIn(location.hash), null); hello = 'écouter le morceau reçu'; } catch (e) { console.warn(e); broken = true; }
     }
-    if (!hello) { const last = shelf()[0]; if (last) { setSong(last.state, last.id); coachOff = true; hello = 'pour reprendre ton morceau'; } }
+    if (!hello) { const last = shelf()[0]; if (last) { setSong(last.state, last.id); coachOff = true; hello = 'reprendre ton morceau'; } }
     for (const k of Object.keys(state.sl)) { fill(tokens['~' + k], '', []); }
     await commit();
     if (!timeline.length) throw new Error('code');
@@ -2002,7 +2065,7 @@ ${order.join('\n')}
       $('idle-sub').textContent = hello;
       $('idle-new').hidden = false;
     }
-    if (broken) $('idle-sub').textContent = `ce lien est abîmé ou incomplet. ${hello ? 'Touche ' + hello : ''}`;
+    if (broken) $('idle-sub').textContent = 'lien abîmé';
     $('idle-sub').hidden = false;
     document.body.classList.add('waiting');
   }
