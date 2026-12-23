@@ -1549,6 +1549,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     takeFile = new File([blob], name, { type: 'audio/wav' });
     $('take-audio').src = takeUrl;
     Object.assign($('take-save'), { href: takeUrl, download: name });
+    offerCode(name);
     $('take-info').textContent = `${clock((blob.size - 44) / 4 / ctx.sampleRate)} · ${Math.max(1, Math.round(blob.size / 1e6))} Mo · WAV`;
     $('take-share').hidden = !(TOUCH && navigator.canShare?.({ files: [takeFile] }));
     $('take').showModal();
@@ -1573,6 +1574,51 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     let o = -first;
     for (const c of chunks) for (let i = 0; i < c.length; i++, o++) if (o >= 0) pcm[o] = c[i] * gain * Math.min(1, o / 400) * 32767;
     return new Blob([buf], { type: 'audio/wav' });
+  }
+  // tout le morceau en un seul texte, à coller dans Strudel (strudel.cc)
+  function songCode() {
+    const { min, max } = M.curseurs.filtre, open = state.sl.filtre;
+    const used = new Set(), blocks = [], order = [];
+    let head = '';
+    state.parts.forEach((p, i) => {
+      const [top, ...tracks] = versionOf(i).code.trimEnd().split('\n\n');
+      head = top.replace(/(let filtre = slider\()[^,]*/, `$1${format('filtre', open)}`);
+      const on = tracks.map((t) => t.match(/^(\w+): ([\s\S]*)$/)).filter((m) => m && m[1][0] !== '_');
+      const title = p.kind ? partName(i) : 'boucle', n = barsOf(p);
+      let name = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\W+/g, '_');
+      while (used.has(name)) name += '_';
+      used.add(name);
+      order.push(`  [${n}, ${name}],`);
+      let body = on.length ? `stack(\n${on.map((m) => `  // ${M.noms[m[1]]}\n  ${m[2].trimEnd().replace(/\n/g, '\n  ')},\n`).join('')})` : 'silence';
+      if (p.move) {
+        const [wave, top2] = p.move === 'ouvre' ? ['saw', open < 1500 ? Math.min(max, 3000) : open] : ['isaw', open];
+        body = `((filtre) => ${body})(${wave}.rangex(${min}, ${format('filtre', Math.max(top2, min + 1))}).slow(${n}))`;
+      }
+      if (p.cut) body += `.mask("<1!${n - 1} 0>")`; // silence sur la dernière mesure
+      blocks.push(`// ${title}, ${n} mesure${n > 1 ? 's' : ''}\nconst ${name} = ${body}`);
+    });
+    const sounds = M.sons.map((n) => `${n}: '${n}.wav'`).join(', ');
+    return `// Mon morceau. Pour le rejouer : colle tout ce texte sur https://strudel.cc puis appuie sur « play ».
+
+// les sons
+samples({ ${sounds} }, '${new URL('sons/', location.href.split(/[?#]/)[0])}')
+
+// le tempo et les réglages
+${head}
+
+${blocks.join('\n\n')}
+
+// l'ordre du morceau : [nombre de mesures, partie]
+arrange(
+${order.join('\n')}
+)
+`;
+  }
+  let codeUrl = null;
+  function offerCode(name) {
+    if (codeUrl) URL.revokeObjectURL(codeUrl);
+    codeUrl = URL.createObjectURL(new Blob([songCode()], { type: 'text/plain;charset=utf-8' }));
+    Object.assign($('take-code'), { href: codeUrl, download: name.replace('.wav', '-code.txt') });
   }
   const audio = $('take-audio');
   $('take-play').addEventListener('click', () => { if (audio.paused) audio.play(); else { audio.pause(); audio.currentTime = 0; } });
@@ -1648,6 +1694,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // repères pour les vérifications automatiques
   window.__live = {
     get ctx() { return ctx; }, get gate() { return gate; }, get events() { return events; }, get pos() { return position(); },
-    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, get seg() { return seg; }, get chaining() { return chaining; }, get dbg() { return { jump, dropBar, playing, later: later.map((l) => l.at) }; }, goTo, addPart, sliders, filters, buildVersion,
+    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, get seg() { return seg; }, get chaining() { return chaining; }, get dbg() { return { jump, dropBar, playing, later: later.map((l) => l.at) }; }, goTo, addPart, songCode, versionOf, sliders,
+    // relit un texte de code avec le moteur du site, sans le jouer
+    async read(code) {
+      const ver = { code, tracks: {}, sliderAt: new Map([...code.matchAll(/(\w+)(?: = slider)?\((?=[\d.]+(?:,|\/))/g)].map((m) => [m.index + m[0].length, m[1] === 'setcpm' ? 'tempo' : m[1]])) };
+      return (await evaluate(ver)) ? ver.pattern : null;
+    }, filters, buildVersion,
   };
 })();
