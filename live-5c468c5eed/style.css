@@ -267,3 +267,4 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 #keys #song .kinds button { text-align: center; }
 .sheet #library div:last-child { margin-bottom: 0; }
 .parting #song #add-part.first { display: none; }
+.grid .name.mine { background: #fff; color: var(--bg); padding-left: .3em; }
