@@ -85,6 +85,18 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 #keys #chips button { border: 1px solid #fff; padding: .2em .8em; }
 #keys #chips button[aria-pressed=true] { background: #fff; color: var(--bg); }
 
+/* ------------------------------------------------ enregistrement */
+#take { width: min(26em, calc(100vw - 24px)); padding: 1.2em; border: 2px solid #fff; background: var(--bg); color: #fff; font-size: 16px; }
+#take::backdrop { background: rgb(0 18 100 / .85); }
+#take h2 { margin: 0; font-size: 1.2em; }
+#take p { margin: .3em 0 1em; }
+#take p:last-child { margin: 1em 0 0; font-size: 13px; }
+#take button, #take a { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: .7em; font: inherit; text-align: center; text-decoration: none; color: #fff; background: none; border: 1px solid #fff; border-radius: 0; cursor: pointer; }
+#take :focus-visible { outline: 3px solid var(--sky); outline-offset: 0; }
+#take [hidden] { display: none; }
+#take #take-save { background: #fff; color: var(--bg); font-weight: 700; }
+#take #take-close { border-color: var(--sel); }
+
 /* ------------------------------------------------ téléphone */
 .phone { --size: 15px; --pad: 12px; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
 .phone #idle { font-size: 22px; padding-top: 34vh; text-align: center; }
@@ -117,7 +129,8 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .phone input[type=range]::-moz-range-thumb { width: 28px; height: 34px; }
 #big { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 #pad #big button { grid-column: span 2; min-height: 38px; }
-#pad #big [data-key=d], #pad #big [data-key=r] { grid-column: span 3; min-height: 50px; order: -1; border-color: #fff; font-size: 17px; }
+#pad #big [data-key=s], #pad #big [data-key=d], #pad #big [data-key=r] { min-height: 50px; padding: 0; order: -1; border-color: #fff; }
+#pad .rec.on, #keys .rec.on { background: #fff; color: var(--bg); }
 
 #track { display: flex; flex-direction: column; gap: 6px; height: min(400px, 56vh); }
 #track .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

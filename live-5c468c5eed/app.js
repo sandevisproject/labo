@@ -1173,6 +1173,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   function stop() {
     if (!playing) return;
+    if (rec) endRecord();
     filterUp();
     const wasBuilding = !!building;
     endBuild();
@@ -1193,10 +1194,111 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   const toggle = () => (playing ? stop() : play());
 
+  // ================================================================ enregistrement
+  // on capte exactement ce qui sort, puis on en fait un fichier WAV, sans rien envoyer
+  const LONGEST = 300; // secondes
+  let rec = null, recorderReady = null, takeUrl = null, takeFile = null;
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const recLabel = (text, on) => { for (const b of document.querySelectorAll('.rec')) { b.textContent = text; b.classList.toggle('on', on); } };
+  let noticeTimer;
+  function say(text) {
+    $('notice').textContent = text;
+    $('notice').hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { $('notice').hidden = true; }, 5000);
+  }
+  async function record() {
+    if (rec) return playing ? stop() : endRecord();
+    if (nothing()) return say('ajoute d’abord un son, puis enregistre');
+    const mine = (rec = { chunks: [], frames: 0 });
+    recLabel('stop 0:00', true);
+    try {
+      recorderReady ??= ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([`registerProcessor('prise', class extends AudioWorkletProcessor {
+        constructor() { super(); this.b = new Float32Array(8192); this.n = 0; this.port.onmessage = () => { this.port.postMessage(this.b.slice(0, this.n)); this.port.postMessage(null); this.done = true; }; }
+        process([i]) {
+          if (this.done) return false;
+          const l = i[0], r = i[1] || l;
+          for (let k = 0; k < 128; k++) { this.b[this.n++] = l ? l[k] : 0; this.b[this.n++] = r ? r[k] : 0; }
+          if (this.n === this.b.length) { this.port.postMessage(this.b); this.b = new Float32Array(8192); this.n = 0; }
+          return true;
+        } })`], { type: 'text/javascript' })));
+      await recorderReady;
+      if (rec !== mine) return;
+      mine.node = new AudioWorkletNode(ctx, 'prise', { numberOfOutputs: 0 });
+      mine.node.port.onmessage = ({ data }) => {
+        if (!data) return mine.finish();
+        mine.chunks.push(data);
+        mine.frames += data.length / 2;
+        if (rec !== mine) return;
+        const s = mine.frames / ctx.sampleRate;
+        recLabel(`stop ${clock(s)}`, true);
+        if (s >= LONGEST) stop();
+      };
+      gate.connect(mine.node);
+      if (!playing) await play();
+    } catch (e) {
+      console.error(e);
+      recorderReady = null;
+      rec = null;
+      recLabel('enregistre', false);
+      say('l’enregistrement ne marche pas dans ce navigateur');
+    }
+  }
+  async function endRecord() {
+    const mine = rec;
+    rec = null;
+    recLabel('enregistre', false);
+    if (!mine?.node) return;
+    await new Promise((r) => setTimeout(r, 150)); // laisse le son s'éteindre proprement
+    const finished = new Promise((r) => { mine.finish = r; setTimeout(r, 1000); });
+    mine.node.port.postMessage(0);
+    await finished;
+    gate.disconnect(mine.node);
+    const blob = toWav(mine);
+    if (!blob) return say('rien à enregistrer : aucun son n’a joué');
+    const d = new Date(), two = (n) => String(n).padStart(2, '0');
+    const name = `ma-prod-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}h${two(d.getMinutes())}.wav`;
+    if (takeUrl) URL.revokeObjectURL(takeUrl);
+    takeUrl = URL.createObjectURL(blob);
+    takeFile = new File([blob], name, { type: 'audio/wav' });
+    $('take-audio').src = takeUrl;
+    Object.assign($('take-save'), { href: takeUrl, download: name });
+    $('take-info').textContent = `${clock((blob.size - 44) / 4 / ctx.sampleRate)} · ${Math.max(1, Math.round(blob.size / 1e6))} Mo · WAV`;
+    $('take-share').hidden = !(TOUCH && navigator.canShare?.({ files: [takeFile] }));
+    $('take').showModal();
+  }
+  // WAV stéréo 16 bits : silence du début coupé, volume remis au maximum sans saturer
+  function toWav({ chunks }) {
+    let peak = 0, first = -1, at = 0;
+    for (const c of chunks) {
+      for (let i = 0; i < c.length; i++) {
+        const a = Math.abs(c[i]);
+        if (a > peak) peak = a;
+        if (first < 0 && a > 1e-4) first = (at + i) & ~1;
+      }
+      at += c.length;
+    }
+    if (peak < 1e-3) return null;
+    const n = at - first, gain = 0.95 / peak, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), rate = ctx.sampleRate;
+    const word = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    word(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * 2, true);
+    const pcm = new Int16Array(buf, 44);
+    let o = -first;
+    for (const c of chunks) for (let i = 0; i < c.length; i++, o++) if (o >= 0) pcm[o] = c[i] * gain * Math.min(1, o / 400) * 32767;
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  const audio = $('take-audio');
+  $('take-play').addEventListener('click', () => { if (audio.paused) audio.play(); else { audio.pause(); audio.currentTime = 0; } });
+  for (const e of ['play', 'pause', 'ended']) audio.addEventListener(e, () => { $('take-play').textContent = audio.paused ? 'écoute' : 'arrête'; });
+  $('take-share').addEventListener('click', () => navigator.share({ files: [takeFile] }).catch(() => {})); // annulé : rien à faire
+  $('take-close').addEventListener('click', () => $('take').close());
+  $('take').addEventListener('close', () => { audio.pause(); audio.currentTime = 0; });
+
   // ================================================================ clavier et boutons
-  const actions = { d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
+  const actions = { s: record, d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || $('take').open) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); return; }
     if (e.repeat || !everPlayed) return;
     const digit = e.code.match(/^(?:Digit|Numpad)([1-8])$/); // marche aussi sur clavier français

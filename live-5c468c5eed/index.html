@@ -8,7 +8,7 @@
 <title>live</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=fc2b6229">
+<link rel="stylesheet" href="style.css?v=b01f5827">
 </head>
 <body>
 <main id="screen">
@@ -23,6 +23,7 @@
   <div id="filter-row"><label for="pfilter">sourd</label><input id="pfilter" type="range" min="0" max="1" step="any" aria-label="filtre"><span>brillant</span></div>
   <div id="big">
     <button type="button" id="pplay">arrête</button>
+    <button type="button" data-key="s" class="rec">enregistre</button>
     <button type="button" data-key="d">drop</button>
     <button type="button" data-key="r">surprise</button>
     <button type="button" data-key="z">annule</button>
@@ -37,14 +38,25 @@
   <button type="button" data-key="d"><b>d</b> drop</button>
   <button type="button" data-key="r"><b>r</b> surprise</button>
   <button type="button" data-key="z"><b>z</b> annule</button>
+  <button type="button" data-key="s"><b>s</b> <span class="rec">enregistre</span></button>
   <button type="button" data-key="b"><b>b</b> exemple</button>
   <button type="button" data-key="h"><b>h</b> masque</button>
   <label><b>volume</b> <input id="volume" type="range" min="0" max="1" step="any" value=".6"></label>
   <a id="source" href="https://github.com/sandevisproject/labo/tree/main/live-5c468c5eed" target="_blank" rel="noopener">code source</a>
 </footer>
+<dialog id="take" aria-labelledby="take-title">
+  <h2 id="take-title">ton enregistrement</h2>
+  <p id="take-info"></p>
+  <audio id="take-audio"></audio>
+  <button type="button" id="take-play">écoute</button>
+  <a id="take-save">télécharge</a>
+  <button type="button" id="take-share" hidden>partage</button>
+  <button type="button" id="take-close">retour à ma prod</button>
+  <p>Le fichier reste sur ton appareil. Télécharge-le avant d’en faire un autre : le nouveau remplace l’ancien.</p>
+</dialog>
 <div id="hint" role="tooltip" hidden></div>
 <script src="vendor/strudel/strudel-web-1.4.0.js"></script>
-<script src="morceau.js?v=fc2b6229"></script>
-<script src="app.js?v=fc2b6229"></script>
+<script src="morceau.js?v=b01f5827"></script>
+<script src="app.js?v=b01f5827"></script>
 </body>
 </html>
