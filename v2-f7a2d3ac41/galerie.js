@@ -1,10 +1,10 @@
-// La galerie de la salle graphisme : une feuille de papier qui se déroule par-dessus la salle.
+// La galerie de la salle graphisme : les créations flottent devant la salle, qu'on continue de voir. Elle s'ouvre seule à l'arrivée.
 // À gauche le menu des créations, à droite toute la planche, ou une création en grand. Tout vient de projets.json.
 export function creerGalerie({ projets, vignette, esc, calme }) {
   const $ = s => document.querySelector(s), G = $('#galerie'), planche = $('#galPlanche'), menu = $('#galMenu'), vue = $('#galVue'), grande = $('#galImage');
   const groupes = [...new Set(projets.map(p => p.pour))].map(pour => ({ pour, l: projets.filter(p => p.pour === pour) })), P = groupes.flatMap(g => g.l), n = P.length;
   menu.innerHTML = groupes.map(g => `<h3>${esc(g.pour)}</h3><ul>${g.l.map(p => `<li><button type="button" data-i="${P.indexOf(p)}"><span>${esc(p.titre)}</span></button></li>`).join('')}</ul>`).join('');
-  planche.innerHTML = P.map((p, i) => `<button type="button" class="vignette" data-i="${i}" aria-label="${esc(p.titre)}, ${esc(p.pour)}"><img alt="" decoding="async"><span class="vignette-nom" aria-hidden="true">${esc(p.titre)}</span></button>`).join('');
+  planche.innerHTML = P.map((p, i) => `<button type="button" class="vignette" style="--i:${i}" data-i="${i}" aria-label="${esc(p.titre)}, ${esc(p.pour)}"><img alt="" decoding="async"><span class="vignette-nom" aria-hidden="true">${esc(p.titre)}</span></button>`).join('');
   const cases = [...planche.children], noms = [...menu.querySelectorAll('button')];
   let images = null, rapports = P.map(() => 1), choisie = -1, ouverte = false, fin = null, depuis = null;
 
@@ -44,20 +44,22 @@ export function creerGalerie({ projets, vignette, esc, calme }) {
   }
   function toutVoir() { const i = choisie; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; ranger(); if (i >= 0) cases[i].focus({ preventScroll: matchMedia('(min-width: 900px)').matches }); }
 
-  const autres = ['.haut', '#graphisme', '#scene'].map($);
-  function ouvrir(apres) {
+  const autres = ['#graphisme', '#scene'].map($), large = matchMedia('(min-width: 900px)');
+  function ouvrir(apres, seule) {
     if (ouverte) return; ouverte = true; fin = apres; depuis = document.activeElement; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; G.scrollTop = 0;
-    G.inert = false; G.classList.add('ouverte'); autres.forEach(a => { a.inert = true; }); ranger(); charger().then(ranger); $('#galFermer').focus({ preventScroll: true });
+    G.inert = false; G.classList.add('ouverte'); autres.forEach(a => { a.inert = true; }); ranger(); charger().then(ranger); if (!seule) $('#galFermer').focus({ preventScroll: true });
   }
   function fermer() { if (!ouverte) return; ouverte = false; G.classList.remove('ouverte'); G.inert = true; autres.forEach(a => { a.inert = false; }); survoler(-1); depuis && depuis.focus && depuis.focus({ preventScroll: true }); fin && fin(); }
 
   const indice = e => { const b = e.target.closest('[data-i]'); return b ? +b.dataset.i : -1; };
   for (const z of [menu, planche]) { z.addEventListener('click', e => { const i = indice(e); if (i >= 0 && i !== choisie) voir(i, i > choisie ? 1 : -1); }); }
   if (matchMedia('(hover: hover)').matches) for (const z of [menu, planche]) { z.addEventListener('pointerover', e => survoler(choisie < 0 ? indice(e) : -1)); z.addEventListener('pointerleave', () => survoler(-1)); }
+  G.addEventListener('click', e => { if (large.matches && [G, planche, vue, grande, G.querySelector('.gal-page')].includes(e.target)) choisie < 0 ? fermer() : toutVoir(); });      // cliquer à côté
   $('#galAvant').onclick = () => voir(choisie - 1, -1); $('#galApres').onclick = () => voir(choisie + 1, 1); $('#galTout').onclick = toutVoir; $('#galFermer').onclick = fermer;
   addEventListener('keydown', e => { if (!ouverte) return; if (e.key === 'Escape') { choisie < 0 ? fermer() : toutVoir(); } if (choisie >= 0 && e.key === 'ArrowRight') voir(choisie + 1, 1); if (choisie >= 0 && e.key === 'ArrowLeft') voir(choisie - 1, -1); });
   let gx = null; vue.addEventListener('touchstart', e => { gx = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
   vue.addEventListener('touchend', e => { if (!gx) return; const dx = e.changedTouches[0].clientX - gx[0], dy = e.changedTouches[0].clientY - gx[1]; gx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.6 * Math.abs(dy)) voir(choisie + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
   addEventListener('resize', ranger);
-  return { ouvrir, fermer, charger, get ouverte() { return ouverte; } };
+  // à plat et tout visible, la molette peut continuer la visite
+  return { ouvrir, fermer, charger, get ouverte() { return ouverte; }, passe(cible) { const m = cible && cible.closest && cible.closest('.gal-menu'); return ouverte && choisie < 0 && large.matches && !(m && m.scrollHeight > m.clientHeight + 1); } };
 }

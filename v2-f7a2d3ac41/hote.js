@@ -1,6 +1,6 @@
 // Celui qui accueille : une silhouette en points assise au pied du λ (blender/accueil_corps.py).
 // Il respire, suit la souris des yeux, et propose la visite. Ses phrases sont dans accueil.json.
-import { creerPoints } from './points.js?v=1223b';
+import { creerPoints } from './points.js?v=1223d';
 export async function creerHote({ THREE, APP, MOBILE, camera, boite, esc, agir }) {
   const base = `plaques/${APP}-accueil-points`;
   const [infos, brut, D] = await Promise.all([fetch(base + '.json').then(r => r.json()), fetch(base + '.bin').then(r => r.arrayBuffer()), fetch('accueil.json').then(r => r.json())]);
