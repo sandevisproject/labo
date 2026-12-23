@@ -24,7 +24,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     mute: {},
     sl: Object.fromEntries(Object.entries(M.curseurs).map(([k, c]) => [k, c.depart])),
     // les parties du morceau ; le contenu de la partie choisie (cur) est ci-dessus, celui des autres dans body
-    parts: [{ kind: 'trame', bars: 8, move: '', cut: false, body: null }],
+    // au départ, une partie sans nom : c'est à toi de la créer
+    parts: [{ kind: '', bars: 8, move: '', cut: false, body: null }],
     cur: 0,
   };
   let hidden = new Set();     // pistes pas encore arrivées pendant "build"
@@ -240,6 +241,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let jump = false;           // on vient de choisir une autre partie
   let chaining = false;       // les parties s'enchaînent
   const part = () => state.parts[state.cur];
+  const fresh = () => !part().kind; // aucune partie créée pour l'instant
   const bodyOf = (i) => (i === state.cur ? Object.fromEntries(BODY.map((k) => [k, state[k]])) : state.parts[i].body);
   const kindOf = (p) => M.parties.find((k) => k.id === p.kind);
   function partName(i) {
@@ -341,7 +343,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   function toggleChain() {
     if (!ready || !everPlayed) return;
-    if (state.parts.length < 2) { openPart('ajout'); return say('ajoute d’abord une autre partie'); }
+    if (state.parts.length < 2) { if (panel !== 'ajout') openPart('ajout'); return say(fresh() ? 'crée d’abord une partie' : 'ajoute d’abord une autre partie'); }
     done('chain');
     endBuild();
     chaining = !chaining;
@@ -351,6 +353,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   const weight = (b) => M.ajouts.filter((a) => (a.element ? !b.out.drums && !b.off[a.id] : !b.out[a.id])).length;
   function addPart(kind) {
     const k = M.parties.find((x) => x.id === kind);
+    $('notice').hidden = true;
+    if (fresh()) { // la première partie : elle garde les sons déjà posés
+      setPart({ kind, bars: k.mesures, move: k.filtre ?? '', cut: !!k.coupure });
+      return closePart();
+    }
     remember();
     endBuild();
     const all = state.parts.map((_, i) => bodyOf(i));
@@ -362,7 +369,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       const on = (was && (!k.garde || k.garde.includes(a.id)) && !k.sans?.includes(a.id)) || (weight(source) && k.plus?.includes(a.id));
       a.on = !!on;
     }
-    if (!M.ajouts.some((a) => a.on) && kind !== 'libre') for (const a of M.ajouts) a.on = a.element ? !body.out.drums && !body.off[a.id] : !body.out[a.id];
+    // tout a été retiré : un arpège tient l'ambiance plutôt que du vide
+    if (weight(source) && kind !== 'libre' && !M.ajouts.some((a) => a.on)) M.ajouts.find((a) => a.id === 'arp').on = true;
     for (const a of M.ajouts) {
       if (a.element) { if (a.on) delete body.off[a.id]; else body.off[a.id] = true; }
       else if (a.on) delete body.out[a.id]; else body.out[a.id] = true;
@@ -431,13 +439,14 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     };
     const old = $('strip').querySelector('.scroll'), left = old?.scrollLeft ?? 0;
     const scroll = el('div', { className: 'scroll' });
-    state.parts.forEach((p, i) => {
+    if (!fresh()) state.parts.forEach((p, i) => {
       const on = i === state.cur;
       scroll.append(chip(on ? [partName(i) + ' ', el('span', { className: 'count' })] : partName(i), () => { closePart(); goTo(i); }, on, 'p' + i));
       if (on) scroll.append(chip('régler', () => openPart('partie'), panel === 'partie', 'regler', { className: 'tune' }));
     });
-    scroll.append(chip('+ partie', () => openPart('ajout'), panel === 'ajout', 'plus', { id: 'add-part' }));
-    $('strip').replaceChildren(scroll, chip('enchaîne', toggleChain, chaining, 'chain', { id: 'chain' }));
+    const label = fresh() ? [el('b', { textContent: '+ crée ta première partie' }), el('span', { textContent: 'intro, trame, montée, drop…' })] : '+ partie';
+    scroll.append(chip(label, () => openPart('ajout'), panel === 'ajout', 'plus', { id: 'add-part', className: fresh() ? 'first' : '' }));
+    $('strip').replaceChildren(scroll, ...(fresh() ? [] : [chip('enchaîne', toggleChain, chaining, 'chain', { id: 'chain' })]));
     count = '';
     drawCount();
     scroll.scrollLeft = left;
@@ -446,7 +455,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     document.body.classList.toggle('parting', !!panel);
     $('part').hidden = !panel;
     if (panel === 'ajout') {
-      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: 'ajouter une partie' }), tap('fermer', closePart)),
+      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: fresh() ? 'tu commences par quoi ?' : 'ajoute la suite' }), tap('fermer', closePart)),
         el('div', { className: 'kinds' }, ...M.parties.map((k) => tap([el('b', { textContent: k.nom }), el('span', { textContent: k.aide })], () => addPart(k.id)))));
     } else if (panel === 'partie') {
       const p = part(), row = (label, ...kids) => el('div', { className: 'row' }, el('b', { textContent: label }), ...kids);
@@ -1335,12 +1344,13 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // ---------------------------------------------------------------- petit guide
   // une phrase à la fois ; chaque geste réussi amène la suivante
   const steps = [
-    { ok: () => M.ajouts.some(isOn), text: () => 'l’écran est vide : touche un son pour commencer', aim: () => ['kick'] },
+    { ok: () => !fresh(), text: () => (panel === 'ajout' ? 'choisis : une intro, une trame… tu pourras tout changer après' : 'bienvenue ! commence par créer ta première partie'), aim: () => [] },
+    { ok: () => M.ajouts.some(isOn), text: () => 'ta partie est vide : touche un son pour commencer', aim: () => ['kick'] },
     { ok: () => M.ajouts.filter(isOn).length > 1, text: () => 'ça joue ! ajoute un autre son', aim: () => ['bassline', 'charley'] },
     { ok: () => used.filter, text: () => (phone && open && tab === 'notes' ? 'touche les cases pour poser des notes, puis « retour »' : phone ? 'glisse la barre bleue du bas : le son s’ouvre' : 'glisse la barre bleue « filtre » : le son s’ouvre'), aim: () => ['filter'] },
     { ok: () => used.change, text: () => (!phone ? 'clique sur un mot du code pour le changer, ou sur les petits carrés pour dessiner tes notes' : open ? 'touche une ligne : elle change' : 'touche « changer » à côté d’un son'), aim: () => (phone && !open ? ['more'] : []) },
     { ok: () => used.drop, text: () => 'maintenant, touche drop', aim: () => ['drop'] },
-    { ok: () => state.parts.length > 1, text: () => (panel === 'ajout' ? 'choisis la suite de ton morceau' : 'ta boucle est prête : ajoute une partie'), aim: () => (panel ? [] : ['add-part']) },
+    { ok: () => state.parts.length > 1, text: () => (panel === 'ajout' ? 'choisis la suite de ton morceau' : 'ta partie est prête : touche « + partie » pour ajouter la suite'), aim: () => (panel ? [] : ['add-part']) },
     { ok: () => used.chain, text: () => 'touche « enchaîne » : tes parties se suivent', aim: () => ['chain'] },
   ];
   let step = 0, coachOff = false;

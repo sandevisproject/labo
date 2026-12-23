@@ -76,7 +76,6 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 #keys label { display: flex; align-items: center; }
 #keys input { width: 8em; }
 #keys #filter { touch-action: none; user-select: none; }
-#notice { flex-basis: 100%; margin: 0; }
 #keys button:hover, #keys button:focus-visible { text-decoration: underline; text-underline-offset: .3em; outline: none; }
 
 #keys a { color: inherit; text-underline-offset: .3em; margin-left: auto; opacity: .8; }
@@ -101,6 +100,13 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 #keys #song button[aria-pressed=true], #pad #song button[aria-pressed=true] { background: #fff; color: var(--bg); border-color: #fff; }
 #keys #song #strip .tune, #pad #song #strip .tune { margin-left: -4px; border-color: #fff; }
 #keys #song #chain, #pad #song #chain { border-color: #fff; }
+#keys #song #add-part, #pad #song #add-part { border-color: #fff; font-weight: 700; }
+#keys #song #add-part.first, #pad #song #add-part.first { flex: 1; min-height: 58px; padding: .3em .8em; line-height: 1.3; font-size: 16px; font-weight: 400; white-space: normal; }
+#add-part.first b, #add-part.first span { display: block; }
+#add-part.first span { font-size: .8em; }
+#keys #song #add-part.first[aria-pressed=false], #pad #song #add-part.first[aria-pressed=false] { background: #fff; color: var(--bg); animation: call 1.1s steps(1) infinite; }
+@keyframes call { 50% { background: var(--bg); color: #fff; } }
+@media (prefers-reduced-motion: reduce) { #song #add-part.first { animation: none !important; } }
 #song button:disabled { opacity: .35; }
 #song .count { font-size: .8em; }
 #part { padding-top: 6px; display: grid; gap: 6px; }
@@ -205,4 +211,6 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
   .phone #track.notes ~ #big { display: none; }
   .phone #screen { flex: 1 1 0; }
   .phone #part { max-height: 60vh; }
+  .phone #pad #song #add-part.first { min-height: 40px; font-size: 15px; padding: 0; }
+  .phone #add-part.first span { display: none; }
 }
