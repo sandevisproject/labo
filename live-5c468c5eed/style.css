@@ -11,7 +11,7 @@ body { min-height: 100dvh; display: flex; flex-direction: column; font: 400 var(
 
 /* le logo, derrière tout, tourne sur son axe */
 #logo { position: fixed; inset: 0; z-index: -1; display: grid; place-items: center; perspective: 1400px; opacity: .12; pointer-events: none; }
-#logo svg { height: 38vh; max-width: 50vw; fill: #fff; animation: logo 16s linear infinite; will-change: transform; }
+#logo svg { height: 38vh; max-width: 50vw; fill: #fff; animation: logo 40s linear infinite; will-change: transform; }
 @keyframes logo { to { transform: rotateY(360deg); } }
 @media (prefers-reduced-motion: reduce) { #logo svg { animation: none; } }
 
