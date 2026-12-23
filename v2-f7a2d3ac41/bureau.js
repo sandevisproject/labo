@@ -1,7 +1,7 @@
 // La salle communication et management : un bureau face à une grande fenêtre (blender/bureau.py).
 // Ce qui vit ici : la silhouette en points, le jardin qui bouge derrière la vitre, les noms posés sur les objets.
 // Les missions se changent dans missions.json, sans refaire d'image.
-import { creerPoints } from './points.js?v=1223d';
+import { creerPoints } from './points.js?v=1223e';
 export async function creerBureau({ THREE, APP, MOBILE, gsap, uAsp, boite, missions }) {
   const base = `plaques/${APP}-bureau`, json = f => fetch(f).then(r => r.json()), tex = new THREE.TextureLoader();
   const image = f => new Promise((ok, non) => tex.load(f, t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }, undefined, non));

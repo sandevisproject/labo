@@ -179,7 +179,7 @@ body:has(.galerie.ouverte) #graphisme{opacity:0}
 .gal-planche,.gal-vue{grid-area:2/1;min-height:0}
 .gal-planche{position:relative;transition:opacity .25s}
 .detail .gal-planche{opacity:0;pointer-events:none}
-.vignette{position:absolute;transition:opacity .25s}
+.vignette{position:absolute;display:flex;flex-direction:column;align-items:stretch;transition:opacity .25s}
 .vignette img{display:block;width:100%;box-shadow:0 10px 34px rgba(4,5,5,.5)}
 .vignette.loin{opacity:.28}
 .vignette-nom{display:none}

@@ -327,12 +327,12 @@ function scene3d() {
   let atelier = null, atelierPret = null;
   const films = {}, filmsPrets = {};      // passages 2 (plateau ↔ atelier), 3 (atelier ↔ bureau), 4 (bureau ↔ jardin)
   function chargerFilm(k) {
-    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1223d').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
+    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1223e').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
     return filmsPrets[k];
   }
   // toutes les créations, à plat : le ruban reste un décor, la galerie flotte devant la salle
   let galerie = null;
-  const galeriePrete = import('./galerie.js?v=1223d').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
+  const galeriePrete = import('./galerie.js?v=1223e').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
   galeriePrete.catch(err => console.warn('galerie indisponible', err));
   function ouvrirGalerie(seule) { if (salle !== 2 || enRoute || !galerie || galerie.ouverte) return; montrerEtiquette(null); canvas.classList.remove('survol'); atelier.effleurer(false); galerie.ouvrir(() => { pointeur.set(9, 9); repos = performance.now() + 400; }, seule === true); }
   $('#btnGalerie').onclick = () => ouvrirGalerie();
@@ -350,29 +350,29 @@ function scene3d() {
   // celui qui accueille, assis au pied du λ
   let hote = null, dejaVenu = false;
   function accueillir() { if (!hote || salle || !pret) return; hote.dire(dejaVenu ? 'retour' : 'debut'); dejaVenu = true; $('#parole').classList.add('vu'); }
-  import('./hote.js?v=1223d').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
+  import('./hote.js?v=1223e').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
     .then(h => { hote = h; taille(); if (window.__labo) window.__labo.hote = h; if (pret) accueillir(); }).catch(err => console.warn('accueil indisponible', err));
   let jardin = null, jardinPret = null;
   function chargerJardin() {
-    if (!jardinPret) { jardinPret = import('./jardin.js?v=1223d').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
+    if (!jardinPret) { jardinPret = import('./jardin.js?v=1223e').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
     return jardinPret;
   }
   let bureau = null, bureauPret = null;
   function chargerBureau() {
-    if (!bureauPret) { bureauPret = import('./bureau.js?v=1223d').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
+    if (!bureauPret) { bureauPret = import('./bureau.js?v=1223e').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
     return bureauPret;
   }
   // l'atelier est lourd : on ne le charge que lorsqu'on approche
   function chargerAtelier() {
     if (!atelierPret) {
-      atelierPret = import('./atelier.js?v=1223d').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp }))
+      atelierPret = import('./atelier.js?v=1223e').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp }))
         .then(a => { atelier = a; taille(); aChauffer.push(() => { a.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.atelier = a; });
       atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
       chargerFilm('2').catch(() => {});
     }
     return atelierPret;
   }
-  let coupure = null; import('./coupure.js?v=1223d').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
+  let coupure = null; import('./coupure.js?v=1223e').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
   async function aller(n) {
     if (enRoute || n === salle || ouvert || !pret) return; if (galerie && galerie.ouverte) galerie.fermer();
     const de = salle, sens = n > de ? 1 : 0, proche = Math.abs(n - de) === 1, suite = proche && Math.min(de, n) > 0 ? String(Math.min(de, n) + 1) : ''; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
@@ -715,9 +715,9 @@ function scene3d() {
     $('#chargement').classList.add('fini');
     manager.onLoad = () => {};
     // la salle suivante se charge pendant qu'on regarde celle-ci
-    plateauPret = import('./plateau.js?v=1223d').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(p => { plateau = p; taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) window.__labo.plateau = p; });
+    plateauPret = import('./plateau.js?v=1223e').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(p => { plateau = p; taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) window.__labo.plateau = p; });
     plateauPret.catch(() => {});
-    import('./traversee.js?v=1223d').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
+    import('./traversee.js?v=1223e').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
       e: 1, duration: 4.2, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },
