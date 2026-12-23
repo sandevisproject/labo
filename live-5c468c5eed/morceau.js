@@ -80,7 +80,7 @@ window.MORCEAU = {
   ],
   // ce que change chaque valeur, en mots simples
   noms: {
-    drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'réglages',
+    drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'tempo et ambiance',
     kick: 'grosse caisse', pompe: 'pompage', clap: 'claquement', charley: 'cymbales', shaker: 'shaker',
     basse: 'notes', voix: 'accord', grain: 'son', acide: 'acidité', arpnotes: 'notes', vitesse: 'vitesse', arpson: 'son', pince: 'longueur',
     sample: 'son', tranches: 'rythme', lecture: 'lecture', leadnotes: 'notes', leadson: 'son',

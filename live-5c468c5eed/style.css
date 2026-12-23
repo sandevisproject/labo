@@ -214,3 +214,14 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
   .phone #pad #song #add-part.first { min-height: 40px; font-size: 15px; padding: 0; }
   .phone #add-part.first span { display: none; }
 }
+
+/* ------------------------------------------------ les boutons arrivent quand ils servent */
+#idle-sub { display: block; margin-top: 1em; font-size: .75em; }
+.start #home, .start #track, .start #filter-row, .start #big, .start #chips, .start #keys > [data-key], .start #filter, .quiet #filter-row, .quiet #pad [data-key=d], .quiet #pad [data-key=s] { display: none !important; }
+.quiet #pad #big [data-key=r] { grid-column: 1 / -1; }
+#pad #big small { display: block; font-size: 11px; line-height: 1.2; }
+#pad #big [data-key] { line-height: 1.2; }
+#pad #big .rec.aim, #keys .aim { animation: aim 1s steps(1) infinite; }
+#track .values button::after { content: none; }
+/* sur téléphone, un message prend la place de la phrase guide au lieu de pousser les boutons */
+.phone:has(#notice:not([hidden])) #coach { display: none; }
