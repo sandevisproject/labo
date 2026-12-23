@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0817A4">
+<title>live</title>
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="tabs" hidden></nav>
+<main id="screen">
+  <p id="idle"><span id="idle-text">chargement des sons</span><span class="cursor"></span></p>
+  <div id="stage" hidden></div>
+</main>
+<footer id="keys" hidden>
+  <p id="notice" role="status" hidden></p>
+  <button id="play" type="button"><b>espace</b> <span id="play-label">joue</span></button>
+  <button id="mute" class="tel" type="button">coupe</button>
+  <span class="pc"><b>1 2 3 4</b> pistes</span>
+  <button id="add" class="pc" type="button"><b>5</b> mélo</button>
+  <button type="button" data-key="e"><b>e</b> grille</button>
+  <button id="filter" type="button"><b>f</b> <span class="pc">maintenue : </span>filtre</button>
+  <button type="button" data-key="d"><b>d</b> drop</button>
+  <button type="button" data-key="r"><b>r</b> hasard</button>
+  <button type="button" data-key="z"><b>z</b> retour</button>
+  <button type="button" data-key="b"><b>b</b> build</button>
+  <button type="button" data-key="h" class="pc"><b>h</b> masque</button>
+  <label class="pc"><b>volume</b> <input id="volume" type="range" min="0" max="1" step="any" value=".6"></label>
+  <a id="source" href="https://github.com/sandevisproject/labo/tree/main/live-5c468c5eed" target="_blank" rel="noopener">code source</a>
+</footer>
+<div id="hint" role="tooltip" hidden></div>
+<script src="vendor/strudel/strudel-web-1.4.0.js"></script>
+<script src="morceau.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

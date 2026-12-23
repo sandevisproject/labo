@@ -1,0 +1,1105 @@
+/*
+Site musical construit avec Strudel (https://strudel.cc).
+Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
+*/
+(() => {
+  const S = window.strudel, M = window.MORCEAU;
+  const $ = (id) => document.getElementById(id);
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  const IPHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const small = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+  const PISTES = M.blocs.map((b) => b.piste).filter(Boolean);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  let repl, ctx, gate, volume;
+  let ready = false, playing = false, everPlayed = false;
+
+  // ================================================================ état du jeu
+  let state = {
+    v: Object.fromEntries(Object.keys(M.valeurs).map((k) => [k, 0])),
+    g: {},                    // grilles dessinées à la main : valeur -> { bars, steps, cells }
+    mods: {},                 // outils ajoutés : piste -> [{ id, v }]
+    out: Object.fromEntries(M.enOption.map((p) => [p, true])), // pistes absentes
+    mute: {},
+    sl: Object.fromEntries(Object.entries(M.curseurs).map(([k, c]) => [k, c.depart])),
+  };
+  let hidden = new Set();     // pistes pas encore arrivées pendant "build"
+  const history = [];
+  const copy = (s) => structuredClone(s);
+  const remember = () => { history.push(copy(state)); if (history.length > 100) history.shift(); };
+
+  // ================================================================ curseurs
+  // Strudel ne lit un curseur qu'au départ de chaque note. Pour que le filtre
+  // s'entende aussi sur une note tenue, on suit les filtres qu'il règle.
+  const sliders = Object.fromEntries(Object.keys(M.curseurs).map((k) => [k, { value: state.sl[k], recent: [] }]));
+  const filters = new Set();
+  const f32 = Math.fround;
+  let evaluating = null;      // version du code en cours de lecture
+
+  window.sliderWithID = (id) => {
+    const sl = sliders[evaluating.sliderAt.get(+id.slice('slider_'.length))];
+    note(sl);
+    return S.ref(() => sl.value);
+  };
+  function note(sl) {
+    const now = performance.now();
+    sl.recent = sl.recent.filter((r) => now - r.at < 1500);
+    sl.recent.push({ v: f32(sl.value), at: now });
+  }
+  function followFilters() {
+    const create = ctx.createBiquadFilter.bind(ctx);
+    const native = Object.getOwnPropertyDescriptor(AudioParam.prototype, 'value');
+    const sl = sliders.filtre;
+    ctx.createBiquadFilter = () => {
+      const node = create();
+      const entry = { param: node.frequency, bound: false };
+      filters.add(entry);
+      Object.defineProperty(node.frequency, 'value', {
+        configurable: true,
+        get() { return native.get.call(this); },
+        set(v) {
+          const f = f32(v);
+          entry.bound = f === f32(sl.value) || sl.recent.some((r) => r.v === f);
+          this.cancelScheduledValues(0);
+          native.set.call(this, entry.bound ? sl.value : v);
+        },
+      });
+      return node;
+    };
+  }
+  const format = (name, v) => (M.curseurs[name].pas === 1 ? String(Math.round(v)) : String(+v.toFixed(2)));
+
+  // change un curseur tout de suite : son, code et dessin
+  function setSlider(name, raw, keep = true) {
+    const conf = M.curseurs[name], sl = sliders[name];
+    const v = +format(name, Math.min(conf.max, Math.max(conf.min, raw)));
+    if (keep) state.sl[name] = v;
+    if (v !== sl.value) {
+      sl.value = v;
+      note(sl);
+      if (name === 'filtre') for (const f of filters) if (f.bound) f.param.setTargetAtTime(v, ctx.currentTime, 0.012);
+      if (name === 'tempo') {
+        if (anchor) anchor = { cycle: position(ctx.currentTime), t: ctx.currentTime, cps: v / 240 };
+        repl.setCps(v / 240);
+      }
+    }
+    const tok = tokens['~' + name];
+    if (!tok) return;
+    tok.input.value = toKnob(conf, v);
+    tok.input.setAttribute('aria-valuetext', format(name, v));
+    if (tok.text !== format(name, v)) {
+      tok.text = format(name, v);
+      const part = tok.parts[0];
+      part.full = tok.text;
+      if (!typing?.parts.includes(part)) part.node.data = tok.text;
+    }
+  }
+  const toKnob = (c, v) => (c.log ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min));
+  const fromKnob = (c, x) => (c.log ? c.min * (c.max / c.min) ** x : c.min + (c.max - c.min) * x);
+
+  // mouvement automatique du filtre (touche F, build)
+  let glide = null;
+  function glideFilter(to, seconds) {
+    clearInterval(glide);
+    const conf = M.curseurs.filtre, from = toKnob(conf, sliders.filtre.value), end = toKnob(conf, to), t0 = performance.now();
+    glide = setInterval(() => {
+      const k = Math.min(1, (performance.now() - t0) / 1000 / seconds);
+      setSlider('filtre', fromKnob(conf, from + (end - from) * k), false);
+      if (k === 1) { clearInterval(glide); glide = null; }
+    }, 20);
+  }
+
+  // ================================================================ le code
+  // Une "version" = un texte de code exact, son motif, et la place des notes dedans.
+  function buildVersion({ mute = state.mute } = {}) {
+    const absent = new Set([...hidden, ...PISTES.filter((p) => state.out[p])]);
+    const ver = { code: '', at: new Map(), texts: {}, sliderAt: new Map(), mute: { ...mute }, tracks: {}, hidden: absent, els: null };
+    for (const bloc of M.blocs) {
+      if (absent.has(bloc.piste)) continue;
+      if (ver.code) ver.code += '\n';
+      for (const line of bloc.lignes) {
+        const mods = split(line).find((p) => p.kind === '+');
+        if (mods && !state.mods[mods.name]?.length) { ver.at.set(mods.id, ver.code.length); ver.texts[mods.id] = ''; continue; }
+        for (const p of split(line)) {
+          const text = p.id ? textOf(p, mute) : p.text;
+          if (p.id) {
+            ver.texts[p.id] = text;
+            ver.at.set(p.id, ver.code.length);
+            if (p.kind === '~') ver.sliderAt.set(ver.code.length, p.name);
+          }
+          ver.code += text;
+        }
+        ver.code += '\n';
+      }
+    }
+    return ver;
+  }
+  // découpe une ligne en texte simple, valeurs {…} et motifs "…"
+  const cache = new Map();
+  let fixed = 0;
+  function split(line) {
+    if (!cache.has(line)) {
+      cache.set(line, line.split(/(\{[~@+]?\w+\}|"[^"]*")/).filter(Boolean).map((s) => {
+        const m = s.match(/^\{([~@+]?)(\w+)\}$/);
+        if (m) return { id: m[1] + m[2], kind: m[1], name: m[2] };
+        if (s[0] === '"') return { id: 'fixe' + fixed++, kind: '"', text: s };
+        return { text: s };
+      }));
+    }
+    return cache.get(line);
+  }
+  function textOf(p, mute) {
+    if (p.kind === '~') return format(p.name, sliders[p.name].value);
+    if (p.kind === '@') return (mute[p.name] ? '_' : '') + p.name;
+    if (p.kind === '"') return p.text;
+    if (p.kind === '+') return state.mods[p.name].map(modText).join('');
+    return valueText(p.name);
+  }
+
+  const valueText = (id) => (state.g[id] ? gridText(id, state.g[id]) : M.valeurs[id][state.v[id]][0]);
+  const modText = ({ id, v }) => M.outils[id].code.replace('#', M.outils[id].v?.[v] ?? '');
+
+  // ---------------------------------------------------------------- lecture
+  // Les versions s'enchaînent sur une frise : chacune prend la main au début d'une mesure.
+  let timeline = [];          // [{ from, ver }]
+  let later = [];             // affichages à faire à une mesure donnée : [{ at, run }]
+  let dropBar = null;         // mesure de silence du drop en cours
+  let chain = Promise.resolve();
+
+  const entryAt = (cycle) => {
+    for (let i = timeline.length - 1; i > 0; i--) if (timeline[i].from <= cycle) return timeline[i];
+    return timeline[0];
+  };
+  let mix;
+  function makeMix() {
+    mix = new S.Pattern((st) => st.span.spanCycles.flatMap((span) => {
+      const { ver } = entryAt(Math.floor(span.begin.valueOf()));
+      return ver.pattern.query(st.setSpan(span)).map((h) => {
+        h.context = { ...h.context, ver };
+        return h;
+      });
+    }));
+  }
+  async function evaluate(ver) {
+    evaluating = ver;
+    const ok = await repl.evaluate(ver.code, false);
+    if (!ok || !ver.pattern) return false;
+    ver.locations = repl.state.miniLocations;
+    return true;
+  }
+  const nextBar = () => (playing ? Math.floor(repl.scheduler.lastEnd + 1e-6) + 1 : 0);
+
+  function place(ver, from) {
+    timeline = timeline.filter((e) => e.from < from);
+    timeline.push({ from, ver });
+    const heard = playing ? Math.floor(position()) - 3 : 0;
+    while (timeline.length > 1 && timeline[1].from <= heard) timeline.shift();
+    later = later.filter((l) => l.at < from);
+    for (const c of Object.values(cards)) for (const k of c.cache.keys()) if (k >= from) c.cache.delete(k);
+  }
+  // applique l'état actuel : le code s'écrit maintenant, le son change à la mesure suivante
+  function commit() {
+    chain = chain.then(async () => {
+      const ver = buildVersion();
+      if (!(await evaluate(ver))) { // on garde le dernier son qui marchait
+        const last = history.pop();
+        if (last) state = last;
+        return;
+      }
+      let from = nextBar();
+      if (dropBar !== null && from <= dropBar) from = dropBar + 1;
+      place(ver, from);
+      if (playing) show(ver); else show(ver, false);
+    }).catch((e) => console.warn(e));
+    return chain;
+  }
+
+  // ================================================================ gestes
+  function change(fn) {
+    if (!ready || !everPlayed) return;
+    remember();
+    fn();
+    commit();
+  }
+  const nextValue = (id) => change(() => { delete state.g[id]; state.v[id] = (state.v[id] + 1) % M.valeurs[id].length; });
+  function toggleTrack(name) {
+    if (hidden.has(name)) return;
+    if (state.out[name]) return change(() => { delete state.out[name]; delete state.mute[name]; });
+    change(() => { state.mute[name] = !state.mute[name]; });
+  }
+  function shuffle() {
+    change(() => {
+      // on ne touche pas aux mélodies dessinées à la main
+      const ids = Object.keys(M.valeurs).filter((id) => !state.g[id]).sort(() => Math.random() - 0.5);
+      for (const id of ids.slice(0, 5 + Math.floor(Math.random() * 4))) {
+        const n = M.valeurs[id].length;
+        state.v[id] = (state.v[id] + 1 + Math.floor(Math.random() * (n - 1))) % n;
+      }
+      // et un outil de plus ou de moins quelque part
+      const piste = pick(PISTES.filter((p) => !state.out[p])), mods = state.mods[piste] ?? [];
+      if (mods.length > 1) state.mods[piste] = mods.filter((_, i) => i !== Math.floor(Math.random() * mods.length));
+      else {
+        const id = pick(toolsOf(piste).filter((t) => !mods.some((m) => m.id === t)));
+        state.mods[piste] = [...mods, { id, v: Math.floor(Math.random() * (M.outils[id].v?.length ?? 1)) }];
+      }
+    });
+  }
+  function undo() {
+    if (!ready || !history.length) return;
+    endBuild();
+    clearInterval(glide); glide = null; held = null;
+    state = history.pop();
+    for (const k of Object.keys(state.sl)) setSlider(k, state.sl[k]);
+    commit();
+  }
+  function drop() {
+    if (!playing || dropBar !== null) return;
+    endBuild();
+    remember();
+    state.mute = {};
+    chain = chain.then(async () => {
+      const off = buildVersion({ mute: Object.fromEntries(PISTES.map((p) => [p, true])) });
+      const full = buildVersion();
+      if (!(await evaluate(off)) || !(await evaluate(full)) || !playing) return;
+      dropBar = nextBar();
+      place(off, dropBar);
+      place(full, dropBar + 1);
+      show(off);
+      later.push({ at: dropBar, run: () => show(full) });
+      later.push({ at: dropBar + 1, run: () => { dropBar = null; } });
+    }).catch((e) => console.warn(e));
+  }
+  let held = null;            // valeur du filtre avant l'appui sur F
+  function filterDown() {
+    if (!playing || held !== null) return;
+    held = state.sl.filtre;
+    glideFilter(M.curseurs.filtre.min, 0.35);
+  }
+  function filterUp() {
+    if (held === null) return;
+    const target = held;
+    held = null;
+    glideFilter(target, Math.min(1.2, 240 / sliders.tempo.value * 0.75));
+  }
+
+  // le morceau se construit seul, une piste toutes les 4 mesures
+  let building = null;
+  async function build() {
+    if (!ready) return;
+    endBuild();
+    remember();
+    state.mute = {};
+    if (!playing) { hidden = new Set(); await play(); }
+    const run = (building = {});
+    const target = state.sl.filtre;
+    clearInterval(glide); glide = null;
+    setSlider('filtre', M.curseurs.filtre.min, false);
+    const order = M.construction.filter((p) => !state.out[p]);
+    if (phone) setPage(order[0]);
+    hidden = new Set(order.slice(1));
+    await commit();
+    glideFilter(target, (240 / sliders.tempo.value) * 4 * order.length);
+    let at = timeline.at(-1).from;
+    for (const piste of order.slice(1)) {
+      at += 4;
+      // on écrit une mesure avant : le son arrive pile sur la mesure
+      while (building === run && playing && position() < at - 0.9) await wait(25);
+      if (building !== run || !playing) return;
+      hidden.delete(piste);
+      await commit();
+    }
+    if (building === run) building = null;
+  }
+  function endBuild() {
+    if (!building) return;
+    building = null;
+    clearInterval(glide); glide = null;
+    setSlider('filtre', state.sl.filtre);
+    hidden = new Set();
+  }
+
+  // ================================================================ son
+  function buildMaster() {
+    const desk = S.getSuperdoughAudioController();
+    for (const orbit of [1, 2, 3, 4, 5, 6]) desk.getOrbit(orbit, [0, 1]);
+    const out = desk.output.destinationGain;
+    out.disconnect();
+    const limiter = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 3, ratio: 20, attack: 0.002, release: 0.12 });
+    volume = new GainNode(ctx, { gain: loudness($('volume').value) });
+    // plafond de sécurité : la sortie ne peut jamais dépasser 0,95
+    const curve = Float32Array.from({ length: 4097 }, (_, i) => {
+      const x = i / 2048 - 1, a = Math.abs(x);
+      return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25));
+    });
+    const ceiling = new WaveShaperNode(ctx, { curve });
+    gate = new GainNode(ctx, { gain: 0 });
+    const trim = new GainNode(ctx, { gain: 0.42 }); // de la marge avant le limiteur
+    out.connect(trim).connect(limiter).connect(volume).connect(ceiling).connect(gate).connect(ctx.destination);
+  }
+  const loudness = (x) => 1.4 * x * x;
+
+  // si un fichier son manque, un petit synthé prend sa place sous le même nom
+  function replaceSound(name) {
+    const drum = { bd: [0.3, 55], cp: [0.15, 0], hh: [0.04, 0], oh: [0.2, 0], sh: [0.05, 0] }[name];
+    const [len, freq] = drum ?? [0.15, 220];
+    const buf = ctx.createBuffer(1, Math.ceil(len * ctx.sampleRate), ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / ctx.sampleRate, w = freq ? Math.sign(Math.sin(2 * Math.PI * freq * t)) * 0.5 : Math.random() * 1.2 - 0.6;
+      d[i] = w * Math.exp((-5 * t) / len);
+    }
+    S.registerSound(name, (t, value, onended) => {
+      const src = new AudioBufferSourceNode(ctx, { buffer: buf }), node = new GainNode(ctx, { gain: 1 });
+      src.connect(node);
+      src.onended = () => { src.disconnect(); node.disconnect(); onended(); };
+      src.start(t);
+      return { node, stop: (at) => src.stop(at) };
+    }, { type: 'synth' });
+  }
+  async function loadSounds() {
+    await S.samples(Object.fromEntries(M.sons.map((n) => [n, `${n}.wav`])), 'sons/');
+    let done = 0;
+    const failed = [];
+    const total = M.sons.length;
+    const progress = () => { $('idle-text').textContent = `chargement des sons [${'#'.repeat(done)}${'.'.repeat(total - done)}] `; };
+    progress();
+    await Promise.all(M.sons.map(async (name) => {
+      const load = S.loadBuffer(`sons/${name}.wav`, ctx, name);
+      try { if (!(await Promise.race([load, wait(12000)]))) throw new Error('lent'); }
+      catch { failed.push(name); replaceSound(name); }
+      done++;
+      progress();
+    }));
+    if (failed.length) {
+      $('notice').textContent = `son introuvable, remplacé par un synthé : ${failed.join(', ')}`;
+      $('notice').hidden = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- horloge
+  let events = [];            // notes programmées
+  let anchor = null;          // lien exact entre temps audio et position musicale
+  function onSchedule(hap, t, cps) {
+    anchor = { cycle: hap.whole.begin.valueOf(), t, cps };
+    const dur = hap.duration.valueOf() / cps;
+    events.push({ t, end: t + Math.max(dur * 0.55, dur - 0.045, 0.03), ver: hap.context.ver, starts: (hap.context.locations ?? []).map((l) => l.start) });
+    return S.webaudioOutput(hap, t, cps);
+  }
+  // l'instant réellement entendu, une fois retiré le retard de la carte son
+  const heardTime = () => ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+  const position = (t = heardTime()) => (anchor ? anchor.cycle + (t - anchor.t) * anchor.cps : 0);
+
+  // ================================================================ écran
+  const tokens = {};          // id -> { el, text, parts, subs }
+  const blocks = {};          // piste -> élément
+  const cards = {};           // piste -> punchcard
+  let shownHidden = new Set();
+
+  function buildScreen() {
+    const stage = $('stage');
+    for (const bloc of M.blocs) {
+      const div = document.createElement('section');
+      for (const ligne of bloc.lignes) {
+        const line = Object.assign(document.createElement('div'), { className: 'line' });
+        for (const p of split(ligne)) {
+          if (!p.id) { line.append(plainPart(p.text)); continue; }
+          const el = document.createElement('span');
+          const tok = (tokens[p.id] = { el, text: null, parts: [], subs: new Map(), line });
+          if (p.kind === '~') { tok.input = makeSlider(p.name); line.append(tok.input); }
+          if (p.kind === '+') { line.classList.add('mods'); line.hidden = true; }
+          if (p.kind === '' || p.kind === '@') makeClickable(el, p);
+          line.append(el);
+        }
+        div.append(line);
+      }
+      stage.append(div);
+      if (bloc.piste) {
+        blocks[bloc.piste] = div;
+        div.dataset.piste = bloc.piste;
+        const canvas = Object.assign(document.createElement('canvas'), { className: 'punchcard' });
+        canvas.setAttribute('aria-hidden', 'true');
+        div.append(canvas);
+        canvas.addEventListener('click', () => openEditor(bloc.piste));
+        canvas.addEventListener('pointerenter', () => hintAt(canvas, 'ouvre la grille : ajoute et retire des notes'));
+        canvas.addEventListener('pointerleave', () => { $('hint').hidden = true; });
+        cards[bloc.piste] = { canvas, name: bloc.piste, cache: new Map(), lo: null, hi: null };
+      }
+    }
+  }
+  const fixedParts = [];
+  function plainPart(text) {
+    const node = document.createTextNode(text);
+    fixedParts.push({ node, full: text });
+    return node;
+  }
+  function makeClickable(el, p) {
+    el.className = 'value';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'button');
+    const act = () => {
+      if (p.kind === '@') toggleTrack(p.name); else nextValue(p.name);
+      if (!TOUCH) return hint(el, p);
+      if (p.kind === '@') flash(el, state.mute[p.name] ? 'coupée' : 'remise');
+      else flash(el, M.valeurs[p.name][state.v[p.name]][1]);
+    };
+    el.addEventListener('click', act);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter') act(); });
+    for (const on of ['pointerenter', 'focus']) el.addEventListener(on, () => hint(el, p));
+    for (const off of ['pointerleave', 'blur']) el.addEventListener(off, () => { $('hint').hidden = true; });
+  }
+  function hint(el, p) {
+    let text;
+    if (p.kind === '@') text = state.mute[p.name] ? 'remettre' : 'couper';
+    else if (p.kind === '~') text = M.curseurs[p.name].aide;
+    else { const opts = M.valeurs[p.name]; text = opts[(state.v[p.name] + 1) % opts.length][1]; }
+    hintAt(el, text);
+  }
+  // au doigt, pas de survol : l'aide s'affiche un instant après le geste
+  let fading;
+  function flash(el, text) {
+    hintAt(el, text, true);
+    clearTimeout(fading);
+    fading = setTimeout(() => { $('hint').hidden = true; }, 1400);
+  }
+  function hintAt(el, text, force = false) {
+    if (TOUCH && !force) return;
+    const box = $('hint'), r = el.getClientRects()[0];
+    if (!r) return;
+    box.textContent = text;
+    box.hidden = false;
+    box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
+    box.style.top = (r.bottom + box.offsetHeight + 6 > innerHeight ? r.top - box.offsetHeight - 6 : r.bottom + 6) + 'px';
+  }
+  function makeSlider(name) {
+    const conf = M.curseurs[name], input = document.createElement('input');
+    Object.assign(input, { type: 'range', min: 0, max: 1, step: 'any' });
+    input.setAttribute('aria-label', conf.nom);
+    let last = 0;
+    input.addEventListener('input', () => {
+      if (performance.now() - last > 500) remember();
+      last = performance.now();
+      if (name === 'filtre') { clearInterval(glide); glide = null; held = null; }
+      setSlider(name, fromKnob(conf, +input.value));
+      activate(tokens['~' + name].line);
+    });
+    input.addEventListener('pointerenter', () => hint(input, { kind: '~', name }));
+    input.addEventListener('pointerleave', () => { $('hint').hidden = true; });
+    return input;
+  }
+  function activate(line) {
+    document.querySelector('.line.active')?.classList.remove('active');
+    line.classList.add('active');
+  }
+
+  // met l'écran à jour : seul ce qui a changé est réécrit
+  function show(ver, animate = true) {
+    finishTyping();
+    ver.els = new Map();
+    const fresh = [];
+    let line = null;
+    const arriving = PISTES.filter((p) => shownHidden.has(p) && !ver.hidden.has(p));
+    for (const p of PISTES) blocks[p].hidden = ver.hidden.has(p);
+    shownHidden = new Set(ver.hidden);
+    for (const [id, start] of ver.at) {
+      const tok = tokens[id], text = ver.texts[id];
+      if (tok.text !== text || !tok.parts.length) {
+        const locs = ver.locations.filter(([a, b]) => a >= start && b <= start + text.length).map(([a, b]) => [a - start, b - start]);
+        if (id[0] === '+') fillMods(tok, id.slice(1), text, locs); else fill(tok, text, locs);
+        fresh.push(...tok.parts);
+        line = tok.line;
+      }
+      for (const [rel, el] of tok.subs) ver.els.set(start + rel, el);
+    }
+    for (const p of PISTES) blocks[p].classList.toggle('muted', !!ver.mute[p]);
+    if (arriving.length) {
+      if (phone) setPage(arriving[0]);
+      sizeCards();
+      line = blocks[arriving[0]].firstChild;
+      if (animate) startTyping(partsIn(arriving.map((p) => blocks[p])));
+    } else if (animate && fresh.length) startTyping(fresh);
+    if (line && animate) activate(line);
+    drawTabs(ver);
+    refreshEditor();
+  }
+  // les outils d'une piste : chacun est cliquable pour changer sa valeur
+  function fillMods(tok, piste, text, locs) {
+    Object.assign(tok, { text, parts: [], subs: new Map() });
+    tok.el.replaceChildren();
+    tok.line.hidden = !text;
+    let from = 0;
+    (text ? state.mods[piste] ?? [] : []).forEach((mod) => {
+      const str = modText(mod), to = from + str.length, tool = M.outils[mod.id];
+      if (text.slice(from, to) !== str) return;
+      const el = Object.assign(document.createElement('span'), { className: 'value' });
+      const piece = { el };
+      fill(piece, str, locs.filter(([a]) => a >= from && a < to).map(([a, b]) => [a - from, b - from]));
+      for (const [rel, box] of piece.subs) tok.subs.set(from + rel, box);
+      tok.parts.push(...piece.parts);
+      el.addEventListener('click', () => (tool.v ? change(() => {
+        state.mods[piste] = state.mods[piste].map((m) => (m.id === mod.id ? { ...m, v: (m.v + 1) % tool.v.length } : m));
+      }) : toggleTool(piste, mod.id)));
+      el.addEventListener('pointerenter', () => hintAt(el, tool.v ? `${tool.nom} : autre réglage` : `enlève « ${tool.nom} »`));
+      el.addEventListener('pointerleave', () => { $('hint').hidden = true; });
+      tok.el.append(el);
+      from = to;
+    });
+  }
+  function fill(tok, text, locs) {
+    tok.text = text;
+    tok.el.replaceChildren();
+    tok.parts = [];
+    tok.subs = new Map();
+    const add = (str, parent) => {
+      if (!str) return;
+      const node = document.createTextNode(str);
+      parent.append(node);
+      tok.parts.push({ node, full: str });
+    };
+    let pos = 0;
+    for (const [a, b] of locs.sort((x, y) => x[0] - y[0])) {
+      add(text.slice(pos, a), tok.el);
+      const box = Object.assign(document.createElement('span'), { className: 'note' });
+      tok.el.append(box);
+      add(text.slice(a, b), box);
+      tok.subs.set(a, box);
+      pos = b;
+    }
+    add(text.slice(pos), tok.el);
+  }
+  // tous les morceaux de texte de certains blocs, dans l'ordre de lecture
+  function partsIn(roots) {
+    const byNode = new Map([...fixedParts, ...Object.values(tokens).flatMap((t) => t.parts)].map((p) => [p.node, p]));
+    return roots.flatMap((root) => {
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), out = [];
+      while (walk.nextNode()) if (byNode.has(walk.currentNode)) out.push(byNode.get(walk.currentNode));
+      return out;
+    });
+  }
+
+  // ================================================================ la grille
+  let open = null, bar = 0;   // piste ouverte, mesure affichée
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const toolsOf = (piste) => Object.keys(M.outils).filter((id) => !M.outils[id].pistes || M.outils[id].pistes.includes(piste));
+  const rowsOf = (piste) => {
+    const conf = M.grilles[piste], names = ['la', 'si', 'do', 'ré', 'mi', 'fa', 'sol'];
+    if (conf.lignes) return conf.lignes.map(([tok, val, nom]) => ({ tok, val, nom }));
+    const rows = conf.degres.map((d) => ({ tok: conf.valeur, val: d, nom: conf.noms?.(d) ?? names[((d % 7) + 7) % 7] }));
+    return conf.tenue ? [...rows, { tok: conf.valeur, val: '~', nom: 'silence' }] : rows;
+  };
+  const trackOf = (id) => Object.keys(M.grilles).find((p) => rowsOf(p).some((r) => r.tok === id));
+
+  // lit une valeur du code et en fait une grille
+  const parsed = new Map();
+  function gridOf(id) {
+    if (state.g[id]) return state.g[id];
+    const text = valueText(id);
+    if (!parsed.has(text)) {
+      const conf = M.grilles[trackOf(id)];
+      const quoted = text[0] === '"';
+      const pat = quoted ? S.mini(text.slice(1, -1)) : new Function('irand', `return ${text}`)(S.irand);
+      const cycles = Array.from({ length: 8 }, (_, c) => pat.queryArc(c, c + 1).filter((h) => h.hasOnset())
+        .map((h) => ({ at: h.whole.begin.sub(c).valueOf(), end: h.whole.end.sub(c).valueOf(), val: h.value })));
+      const sig = cycles.map((c) => JSON.stringify(c));
+      const bars = !quoted ? 2 : [1, 2, 3, 4].find((p) => sig.every((s, c) => s === sig[c % p])) ?? 4;
+      const fits = (n) => cycles.every((c) => c.every((e) => Math.abs(e.at * n - Math.round(e.at * n)) < 1e-6));
+      const steps = conf.lignes ? (!fits(16) && fits(32) ? 32 : 16) : [...(conf.tenue ? [16] : conf.pas), 24, 32].find(fits) ?? 16;
+      const cells = Array.from({ length: bars }, () => Array.from({ length: steps }, () => []));
+      for (let b = 0; b < bars; b++) {
+        const starts = new Set(cycles[b].map((e) => Math.round(e.at * steps)));
+        for (const e of cycles[b]) {
+          const cell = cells[b][Math.min(steps - 1, Math.round(e.at * steps))], end = Math.round(e.end * steps);
+          if (!cell.includes(e.val)) cell.push(e.val);
+          if (conf.tenue && end < steps && !starts.has(end)) cells[b][end].push('~');
+        }
+      }
+      parsed.set(text, { bars, steps, cells });
+    }
+    return parsed.get(text);
+  }
+  // écrit une grille en code Strudel, le plus court possible
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  function gridText(id, { steps, cells }) {
+    const hold = M.grilles[trackOf(id)].tenue;
+    const write = (row) => {
+      const at = row.map((c, i) => (c.length ? i : -1)).filter((i) => i >= 0);
+      if (!at.length) return '~';
+      if (hold) {
+        const long = (v, n) => (n > 1 ? `${v}@${n}` : `${v}`);
+        const out = at.map((i, k) => long(row[i][0], (at[k + 1] ?? steps) - i));
+        return (at[0] ? [long('~', at[0]), ...out] : out).join(' ');
+      }
+      const g = at.reduce(gcd, steps);
+      return row.filter((_, i) => i % g === 0).map((c) => (c.length > 1 ? `[${c.join(',')}]` : c[0] ?? '~')).join(' ');
+    };
+    const bars = cells.map(write);
+    return bars.every((b) => b === bars[0]) ? `"${bars[0]}"` : `"<${bars.map((b) => `[${b}]`).join(' ')}>"`;
+  }
+  const resize = (g, bars, steps) => ({
+    bars, steps,
+    cells: Array.from({ length: bars }, (_, b) => {
+      const row = Array.from({ length: steps }, () => []);
+      g.cells[b % g.bars].forEach((c, i) => { for (const v of c) { const to = row[Math.floor((i * steps) / g.steps)]; if (!to.includes(v)) to.push(v); } });
+      return row;
+    }),
+  });
+  // ce que montre la grille ouverte
+  function view() {
+    const ids = [...new Set(rowsOf(open).map((r) => r.tok))], grids = ids.map(gridOf);
+    const bars = Math.max(...grids.map((g) => g.bars)), steps = Math.max(...grids.map((g) => g.steps));
+    return { ids, bars, steps, grids: Object.fromEntries(ids.map((id, i) => [id, resize(grids[i], bars, steps)])) };
+  }
+  // modifie la grille ouverte ; seules les valeurs touchées sont réécrites
+  function edit(fn, record = true) {
+    const v = view(), before = JSON.stringify(v.grids), conf = M.grilles[open];
+    if (record) remember();
+    fn(v, conf);
+    const old = JSON.parse(before);
+    for (const id of v.ids) {
+      const g = v.grids[id];
+      if (conf.tenue || conf.seule) for (const row of g.cells) for (let i = 0; i < row.length; i++) row[i] = row[i].slice(-1);
+      if (JSON.stringify(g) !== JSON.stringify(old[id])) state.g[id] = g;
+    }
+  }
+  function openEditor(piste) {
+    if (!everPlayed || !piste || state.out[piste] || hidden.has(piste)) return;
+    if (open) blocks[open].querySelector('.editor')?.remove();
+    open = open === piste ? null : piste;
+    bar = 0;
+    for (const p of PISTES) blocks[p].classList.toggle('open', p === open);
+    document.body.classList.toggle('editing', !!open);
+    $('hint').hidden = true;
+    if (open) blocks[open].append(Object.assign(document.createElement('div'), { className: 'editor' }));
+    refreshEditor();
+    sizeCards();
+    if (open) blocks[open].scrollIntoView({ block: 'nearest' });
+  }
+  function nextEditor() {
+    if (phone) return openEditor(page);
+    const here = PISTES.filter((p) => !state.out[p]), i = open ? here.indexOf(open) + 1 : 0;
+    openEditor(i < here.length ? here[i] : open);
+  }
+  const button = (label, act, { on = false, help } = {}) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+    b.setAttribute('aria-pressed', on);
+    b.addEventListener('click', () => { if (TOUCH && help) flash(b, help); else $('hint').hidden = true; act(); b.blur(); });
+    if (help) {
+      b.addEventListener('pointerenter', () => hintAt(b, help));
+      b.addEventListener('pointerleave', () => { $('hint').hidden = true; });
+    }
+    return b;
+  };
+  function toggleTool(piste, id) {
+    change(() => {
+      const mods = state.mods[piste] ?? [];
+      state.mods[piste] = mods.some((m) => m.id === id) ? mods.filter((m) => m.id !== id) : [...mods, { id, v: 0 }];
+    });
+  }
+  let painting = null;
+  function refreshEditor() {
+    const box = open && blocks[open].querySelector('.editor');
+    if (!box || painting) return;
+    if (state.out[open] || hidden.has(open)) return openEditor(open);
+    const piste = open, conf = M.grilles[piste], rows = rowsOf(piste), v = view();
+    bar = Math.min(bar, v.bars - 1);
+    const go = (fn) => () => { edit(fn); commit(); };
+    const line = (title, ...items) => {
+      const d = Object.assign(document.createElement('div'), { className: 'tools' });
+      d.append(Object.assign(document.createElement('b'), { textContent: title }), ...items);
+      return d;
+    };
+    const eachRow = (fn) => (g) => { for (const id of g.ids) g.grids[id].cells[bar] = fn(g.grids[id].cells[bar], id); };
+    const vals = rows.filter((r) => r.val !== '~').map((r) => r.val);
+    const shift = (d) => go(eachRow((row) => row.map((c) => c.map((x) => (x === '~' ? x : vals[(vals.indexOf(x) - d + vals.length) % vals.length])))));
+    const items = [
+      ...Array.from({ length: v.bars }, (_, i) => button(String(i + 1), () => { bar = i; refreshEditor(); }, { on: i === bar, help: `montre la mesure ${i + 1}` })),
+    ];
+    if (v.bars < 4) items.push(button('+', () => { edit((g) => { for (const id of g.ids) { g.grids[id].cells.push(structuredClone(g.grids[id].cells[bar])); g.grids[id].bars++; } }); bar = v.bars; commit(); }, { help: 'ajoute une mesure, copie de celle-ci' }));
+    if (v.bars > 1) items.push(button('−', go((g) => { for (const id of g.ids) { g.grids[id].cells.splice(bar, 1); g.grids[id].bars--; } }), { help: 'retire cette mesure' }));
+    const top = [line('mesure', ...items)];
+    if (conf.pas.length > 1) top.push(line('pas', ...conf.pas.map((n) => button(String(n), go((g) => { for (const id of g.ids) g.grids[id] = resize(g.grids[id], g.bars, n); }), { on: n === v.steps, help: 'nombre de cases par mesure' }))));
+    const move = [
+      button('←', go(eachRow((r) => [...r.slice(1), r[0]])), { help: 'décale vers la gauche' }),
+      button('→', go(eachRow((r) => [r.at(-1), ...r.slice(0, -1)])), { help: 'décale vers la droite' }),
+    ];
+    if (!conf.lignes) move.push(button('↑', shift(1), { help: 'plus aigu' }), button('↓', shift(-1), { help: 'plus grave' }));
+    move.push(
+      button('miroir', go(eachRow((r) => [...r].reverse())), { help: 'retourne la mesure' }),
+      button('hasard', go(eachRow((r, id) => {
+        const own = rows.filter((x) => x.tok === id && x.val !== '~').map((x) => x.val), density = conf.tenue ? 0.35 : conf.lignes ? 0.3 : 0.6;
+        const out = r.map((_, i) => (Math.random() < density || (i === 0 && conf.tenue) ? [pick(own)] : []));
+        return out.some((c) => c.length) ? out : r;
+      })), { help: 'invente une mesure' }),
+      button('vide', go(eachRow((r) => r.map(() => []))), { help: 'efface la mesure' }),
+    );
+    top.push(line('bouge', ...move));
+    if (M.enOption.includes(piste)) top.push(line('piste', button('retirer', () => change(() => { state.out[piste] = true; }), { help: 'enlève cette piste' })));
+    top.push(line('', button('fermer', () => openEditor(piste))));
+    const head = Object.assign(document.createElement('div'), { className: 'row' });
+    head.append(...top);
+
+    const grid = Object.assign(document.createElement('div'), { className: 'grid' });
+    grid.style.setProperty('--n', v.steps);
+    for (const r of rows) {
+      grid.append(Object.assign(document.createElement('span'), { className: 'name', textContent: r.nom }));
+      let held = null;
+      v.grids[r.tok].cells[bar].forEach((c, i) => {
+        if (c.length) held = c[0];
+        const full = c.includes(r.val), cell = document.createElement('i');
+        cell.className = (full ? 'full' : conf.tenue && held === r.val && r.val !== '~' ? 'hold' : '') + (i % (v.steps % 3 ? 4 : 3) === 0 ? ' beat' : '');
+        cell.dataset.row = rows.indexOf(r);
+        cell.dataset.step = i;
+        grid.append(cell);
+      });
+    }
+    grid.addEventListener('pointerdown', (e) => {
+      const cell = e.target.closest('i');
+      if (!cell) return;
+      e.preventDefault();
+      if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+      remember();
+      painting = { add: !cell.classList.contains('full'), seen: new Set() };
+      paint(cell);
+    });
+    const tools = line('outils', ...toolsOf(piste).map((id) => button(M.outils[id].nom, () => toggleTool(piste, id), { on: !!state.mods[piste]?.some((m) => m.id === id), help: M.outils[id].aide })));
+    box.replaceChildren(head, grid, tools);
+  }
+  function paint(cell) {
+    if (!painting || !cell || painting.seen.has(cell)) return;
+    painting.seen.add(cell);
+    const { add } = painting, row = rowsOf(open)[cell.dataset.row], step = +cell.dataset.step, conf = M.grilles[open];
+    edit((v) => {
+      const cells = v.grids[row.tok].cells[bar], c = cells[step];
+      if (add) cells[step] = conf.tenue || conf.seule ? [row.val] : [...new Set([...c, row.val])];
+      else cells[step] = c.filter((x) => x !== row.val);
+    }, false);
+    if (add && (conf.tenue || conf.seule)) for (const o of cell.parentNode.querySelectorAll(`i.full[data-step="${step}"]`)) o.classList.remove('full');
+    cell.classList.toggle('full', add);
+    cell.classList.remove('hold');
+  }
+  addEventListener('pointermove', (e) => { if (painting) paint(document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.grid i')); });
+  for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { if (painting) { painting = null; commit(); } });
+
+  // colonne en train de jouer
+  let nowStep = -1;
+  function lightGrid(pos) {
+    const grid = open && blocks[open].querySelector('.grid');
+    if (!grid || pos < 0) return;
+    let speed = 1;
+    if (open === 'arp') speed = +S.mini(valueText('vitesse').slice(1, -1)).queryArc(Math.floor(pos), Math.floor(pos) + 1)[0]?.value || 1;
+    const v = view(), p = pos * speed, playing = Math.floor(p) % v.bars, step = playing === bar ? Math.floor((p % 1) * v.steps) : -1;
+    if (step === nowStep && grid.dataset.lit === String(step)) return;
+    nowStep = step;
+    grid.dataset.lit = step;
+    for (const c of grid.querySelectorAll('i.now')) c.classList.remove('now');
+    for (const c of grid.querySelectorAll(`i[data-step="${step}"]`)) c.classList.add('now');
+  }
+
+  // ---------------------------------------------------------------- frappe automatique
+  let typing = null;
+  const caret = Object.assign(document.createElement('span'), { className: 'cursor' });
+  function startTyping(all) {
+    const parts = all.filter((p) => p.node.parentElement?.offsetParent);
+    if (!parts.length) return;
+    const total = parts.reduce((n, p) => n + p.full.length, 0);
+    const job = (typing = { parts });
+    const length = Math.min(900, 120 + total * 14), t0 = performance.now();
+    parts.forEach((p) => (p.node.data = ''));
+    const step = () => {
+      if (typing !== job) return;
+      const total = parts.reduce((n, p) => n + p.full.length, 0);
+      let left = Math.ceil(Math.min(1, (performance.now() - t0) / length) * total);
+      const done = left >= total;
+      let at = null;
+      for (const p of parts) {
+        if (left <= 0) break;
+        const n = Math.min(left, p.full.length);
+        if (p.node.data.length !== n) p.node.data = p.full.slice(0, n);
+        left -= n;
+        at = p.node;
+      }
+      at?.after(caret);
+      if (done) finishTyping(); else setTimeout(step, 16);
+    };
+    step();
+  }
+  function finishTyping() {
+    if (!typing) return;
+    for (const p of typing.parts) if (p.node.data !== p.full) p.node.data = p.full;
+    typing = null;
+  }
+
+  // ---------------------------------------------------------------- punchcard
+  let CYCLES = 4;
+  const NOW = 0.3; // mesures visibles, place de la ligne « maintenant »
+
+  function sizeCards() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of Object.values(cards)) {
+      const r = c.canvas.getBoundingClientRect();
+      if (!r.width) continue;
+      c.w = r.width; c.h = r.height;
+      c.canvas.width = Math.round(c.w * dpr);
+      c.canvas.height = Math.round(c.h * dpr);
+      c.g = c.canvas.getContext('2d');
+      c.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+  const lanes = {
+    drums: (v) => M.batterie[v.s] ?? 0,
+    chops: (v) => Math.round((v.begin ?? 0) * 8),
+  };
+  function notesOf(card, cycle) {
+    if (!card.cache.has(cycle)) {
+      const { ver } = entryAt(cycle), { name } = card;
+      const pat = ver.tracks[name] ?? ver.tracks['_' + name];
+      const seen = new Map();
+      for (const h of pat ? pat.queryArc(cycle, cycle + 1) : []) {
+        if (!h.hasOnset()) continue;
+        const lane = lanes[name] ? lanes[name](h.value) : S.valueToMidi(h.value, 36);
+        const begin = h.whole.begin.valueOf(), end = begin + (h.whole.end.valueOf() - begin);
+        seen.set(`${begin}/${lane}`, { begin, end, lane });
+      }
+      card.cache.set(cycle, { off: !!ver.mute[name], notes: [...seen.values()] });
+      if (card.cache.size > 24) card.cache.delete(card.cache.keys().next().value);
+    }
+    return card.cache.get(cycle);
+  }
+  function drawCard(card, pos) {
+    const { g, w, h } = card;
+    if (!g || !w) return;
+    const from = pos - NOW * CYCLES, to = from + CYCLES;
+    const bars = [];
+    for (let c = Math.max(0, Math.floor(from) - 1); c < to; c++) bars.push(notesOf(card, c));
+    let lo = 0, hi = card.name === 'drums' ? 3 : 7;
+    if (!lanes[card.name]) {
+      lo = Infinity; hi = -Infinity;
+      for (const b of bars) for (const n of b.notes) { lo = Math.min(lo, n.lane); hi = Math.max(hi, n.lane); }
+      if (lo > hi) { lo = card.lo ?? 0; hi = card.hi ?? 1; }
+      // l'échelle glisse en douceur quand les notes changent
+      lo = card.lo = card.lo === null ? lo : card.lo + (lo - card.lo) * 0.12;
+      hi = card.hi = card.hi === null ? hi : card.hi + (hi - card.hi) * 0.12;
+    }
+    g.clearRect(0, 0, w, h);
+    const longest = card.name === 'drums' ? 1 / 20 : 99; // la batterie : de petits pavés réguliers
+    const row = h / (hi - lo + 1), bar = Math.max(3, Math.min(row * 0.72, 9));
+    g.fillStyle = g.strokeStyle = '#fff';
+    g.lineWidth = 1;
+    for (const b of bars) {
+      g.globalAlpha = b.off ? 0.3 : 1;
+      for (const n of b.notes) {
+        const x = ((n.begin - from) / CYCLES) * w;
+        const width = Math.max(3, (Math.min(n.end - n.begin, longest) / CYCLES) * w - 2);
+        if (x > w || x + width < 0) continue;
+        const y = Math.min(h - bar, Math.max(0, (hi - n.lane + 0.5) * row - bar / 2));
+        if (n.begin <= pos) g.strokeRect(x + 0.5, y + 0.5, width - 1, bar - 1);
+        else g.fillRect(x, y, width, bar);
+      }
+    }
+    g.globalAlpha = 1;
+    g.fillRect(Math.round(NOW * w), 0, 1, h);
+  }
+
+  // ================================================================ téléphone
+  // une piste à la fois : onglets ou glissement du doigt pour changer
+  let phone = false, page = 'bassline';
+  const PAGES = ['mix', ...PISTES];
+  function setPage(name) {
+    page = name;
+    for (const p of PISTES) blocks[p]?.classList.toggle('page', p === name);
+    document.body.classList.toggle('mix', name === 'mix');
+    if (!phone) return;
+    finishTyping();
+    if (open && open !== name) { if (name === 'mix' || state.out[name]) openEditor(open); else openEditor(name); }
+    scrollTo(0, 0);
+    sizeCards();
+    drawTabs();
+  }
+  function drawTabs(ver = timeline.at(-1)?.ver) {
+    if (!phone || !ver) return;
+    if (state.out[page]) return setPage('bassline');
+    $('tabs').replaceChildren(...PAGES.map((p) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: p === 'mix' ? 'mix' : state.out[p] ? '+mélo' : (ver.mute[p] ? '_' : '') + p });
+      b.setAttribute('aria-current', p === page);
+      b.classList.toggle('off', hidden.has(p));
+      b.addEventListener('click', () => {
+        if (hidden.has(p)) return;
+        if (state.out[p]) toggleTrack(p); else setPage(p);
+      });
+      return b;
+    }));
+    $('mute').textContent = state.mute[page] ? 'remets' : 'coupe';
+    $('mute').disabled = document.querySelector('[data-key=e]').disabled = page === 'mix';
+  }
+  function layout() {
+    phone = small.matches;
+    CYCLES = phone ? 2 : 4;
+    document.body.classList.toggle('phone', phone);
+    $('tabs').hidden = !phone || !everPlayed;
+    if (phone) setPage(page); else if (everPlayed) sizeCards();
+  }
+  small.addEventListener('change', layout);
+  let swipe = null, swiped = false;
+  $('screen').addEventListener('pointerdown', (e) => {
+    swiped = false;
+    swipe = phone && everPlayed && !e.target.closest('input, .grid') ? { x: e.clientX, y: e.clientY } : null;
+  });
+  $('screen').addEventListener('pointerup', (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7) return;
+    swiped = true;
+    const there = PAGES.filter((p) => !state.out[p] && !hidden.has(p)), i = there.indexOf(page) + (dx < 0 ? 1 : -1);
+    if (there[i]) setPage(there[i]);
+  });
+  $('screen').addEventListener('click', (e) => { if (swiped) { swiped = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  $('mute').addEventListener('click', () => { if (page !== 'mix') toggleTrack(page); });
+  $('keys').addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // appel, écran verrouillé… : le son reprend au prochain contact
+  addEventListener('pointerdown', () => { if (playing && ctx.state !== 'running') ctx.resume(); });
+
+  let lit = new Set();
+  function light(on) {
+    for (const el of lit) if (!on.has(el)) el.classList.remove('on');
+    for (const el of on) if (!lit.has(el)) el.classList.add('on');
+    lit = on;
+  }
+  function frame() {
+    if (!playing) return;
+    const now = heardTime(), pos = position(now), on = new Set();
+    events = events.filter((e) => e.end > now);
+    for (const e of events) {
+      if (e.t > now) continue;
+      for (const s of e.starts) { const el = e.ver?.els?.get(s); if (el) on.add(el); }
+    }
+    light(on);
+    if (anchor) lightGrid(pos);
+    if (anchor) for (const c of Object.values(cards)) if (!shownHidden.has(c.name) && (!phone || c.name === page)) drawCard(c, pos);
+    requestAnimationFrame(frame);
+  }
+  // indépendant de l'affichage : marche même si l'onglet est en arrière-plan
+  setInterval(() => {
+    if (!playing || !later.length || !anchor) return;
+    const pos = position(), due = later.filter((l) => l.at <= pos);
+    later = later.filter((l) => l.at > pos);
+    due.forEach((l) => l.run());
+  }, 20);
+
+  // ================================================================ jouer / arrêter
+  async function play() {
+    if (!ready || playing) return;
+    playing = true;
+    const resumed = ctx.resume(); // dans le geste même : exigé par iPhone
+    document.body.classList.remove('waiting');
+    $('idle').hidden = true;
+    $('stage').hidden = $('keys').hidden = false;
+    $('tabs').hidden = !phone;
+    $('play-label').textContent = 'arrête';
+    sizeCards();
+    if (!everPlayed) startTyping(partsIn([$('stage')]));
+    if (!everPlayed && IPHONE) {
+      $('notice').textContent = 'pas de son ? vérifie le bouton silencieux et le volume';
+      $('notice').hidden = false;
+      setTimeout(() => { $('notice').hidden = true; }, 8000);
+    }
+    everPlayed = true;
+    await resumed;
+    if (!playing) return;
+    events = [];
+    anchor = null;
+    gate.gain.cancelScheduledValues(0);
+    gate.gain.setTargetAtTime(1, ctx.currentTime, 0.005);
+    await repl.scheduler.start();
+    requestAnimationFrame(frame);
+  }
+  function stop() {
+    if (!playing) return;
+    filterUp();
+    const wasBuilding = !!building;
+    endBuild();
+    playing = false;
+    gate.gain.cancelScheduledValues(0);
+    gate.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+    repl.stop();
+    events = [];
+    light(new Set());
+    // on repartira du début avec la dernière version
+    const { ver } = timeline.at(-1);
+    timeline = [{ from: 0, ver }];
+    later = [];
+    dropBar = null;
+    for (const c of Object.values(cards)) c.cache.clear();
+    if (wasBuilding) commit(); else if (!ver.els) show(ver);
+    $('play-label').textContent = 'joue';
+  }
+  const toggle = () => (playing ? stop() : play());
+
+  // ================================================================ clavier et boutons
+  const actions = { d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); return; }
+    if (e.repeat || !everPlayed) return;
+    const digit = e.code.match(/^(?:Digit|Numpad)([1-5])$/); // marche aussi sur clavier français
+    if (digit) return toggleTrack(PISTES[digit[1] - 1]);
+    const key = e.key.toLowerCase();
+    if (key === 'f') filterDown(); else actions[key]?.();
+  });
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Space') e.preventDefault();
+    if (e.key.toLowerCase() === 'f') filterUp();
+  });
+  addEventListener('blur', filterUp);
+  $('screen').addEventListener('click', () => { if (!everPlayed) play(); });
+  $('play').addEventListener('click', toggle);
+  for (const b of document.querySelectorAll('#keys [data-key]')) b.addEventListener('click', () => actions[b.dataset.key]());
+  $('add').addEventListener('click', () => toggleTrack('lead'));
+  $('filter').addEventListener('pointerdown', filterDown);
+  for (const up of ['pointerup', 'pointercancel']) addEventListener(up, filterUp);
+  $('volume').addEventListener('input', () => volume?.gain.setTargetAtTime(loudness($('volume').value), ctx.currentTime, 0.015));
+  addEventListener('resize', () => { if (everPlayed) sizeCards(); });
+
+  // ================================================================ démarrage
+  async function boot() {
+    // Strudel 1.4.0 ferme le contexte audio qu'il crée lui-même : on lui fournit le nôtre
+    // iPhone : demande à jouer même si le bouton silencieux est activé
+    if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* tant pis */ }
+    // au téléphone, un peu plus de marge pour éviter les craquements
+    ctx = new AudioContext({ latencyHint: TOUCH ? 'balanced' : 'interactive' });
+    makeMix();
+    repl = await window.initStrudel({
+      audioContext: ctx,
+      onSchedule,
+      editPattern: (pattern) => { evaluating.pattern = pattern; return mix; },
+      // Strudel réinstalle ".p" (le nom des pistes) à chaque lecture du code
+      beforeEval: () => {
+        const register = S.Pattern.prototype.p, ver = evaluating;
+        S.Pattern.prototype.p = function (id) { ver.tracks[id] = this; return register.call(this, id); };
+      },
+    });
+    followFilters();
+    await Promise.all([S.initAudio(), loadSounds(), document.fonts.ready]);
+    buildMaster();
+    buildScreen();
+    for (const k of Object.keys(state.sl)) { fill(tokens['~' + k], '', []); }
+    await commit();
+    if (!timeline.length) throw new Error('code');
+    for (const k of Object.keys(state.sl)) setSlider(k, state.sl[k]);
+    if (small.matches) $('volume').value = 0.8;
+    volume.gain.value = loudness($('volume').value);
+    layout();
+    ready = true;
+    $('idle-text').textContent = TOUCH ? 'touche l’écran' : 'appuie sur espace';
+    document.body.classList.add('waiting');
+  }
+  boot().catch((err) => {
+    console.warn(err);
+    $('idle-text').textContent = 'le son n’a pas pu se charger, recharge la page';
+  });
+
+  // repères pour les vérifications automatiques
+  window.__live = {
+    get ctx() { return ctx; }, get gate() { return gate; }, get events() { return events; }, get pos() { return position(); },
+    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, setPage, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, sliders, filters, buildVersion,
+  };
+})();

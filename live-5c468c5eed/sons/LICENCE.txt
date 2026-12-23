@@ -1,0 +1,1 @@
+Sons calculés par outils/fabrique_sons.py. Licence : CC0 1.0 (domaine public).
