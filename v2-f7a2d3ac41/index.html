@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
 <title>GAILLARDET Brian</title>
 <meta name="description" content="Brian Gaillardet, direction artistique : vidéo, graphisme, stratégie.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,43 +23,46 @@
 
 <div class="chargement" id="chargement" role="status">
   <svg class="charge-logo" viewBox="0 0 3000 3000" aria-hidden="true"><path id="chargePath" d=""/></svg>
-  <p class="mono"><span id="chargePct">0</span> %</p>
+  <p><span id="chargePct">0</span> %</p>
 </div>
 
 <header class="haut">
-  <button class="mono lien-btn" id="btnAccueil" type="button" aria-current="page">Accueil</button>
-  <button class="mono lien-btn" id="btnReels" type="button">Réels</button>
-  <button class="mono lien-btn" id="btnGraph" type="button">Graphisme</button>
-  <button class="mono lien-btn" id="btnBureau" type="button" aria-label="Communication et management">Com<span class="long">munication</span></button>
-  <button class="mono lien-btn" id="btnContact" type="button">Contact</button>
-  <button class="mono lien-btn" id="btnGrille" type="button">Voir en grille</button>
-  <a class="mono" id="lienInsta" href="#" target="_blank" rel="noopener">Instagram</a>
+  <button class="marque" id="btnAccueil" type="button" aria-label="Accueil" title="Accueil" aria-current="page"><svg viewBox="0 0 3000 3000" aria-hidden="true"><path id="marquePath" d=""/></svg></button>
+  <nav aria-label="Les salles">
+    <button class="lien" id="btnReels" type="button">Réels</button>
+    <button class="lien" id="btnGraph" type="button">Graphisme</button>
+    <button class="lien" id="btnBureau" type="button" aria-label="Communication et management">Com<span class="long">munication</span></button>
+    <button class="lien" id="btnContact" type="button">Contact</button>
+  </nav>
+  <button class="lien" id="btnGrille" type="button">Tous les projets</button>
+  <a class="lien" id="lienInsta" href="#" target="_blank" rel="noopener">Instagram</a>
 </header>
 
 <div class="accueil cache" id="accueil">
   <h1 class="nom" id="nom"></h1>
   <p class="accroche" id="accroche"></p>
-  <p class="mono aide" id="aide">Fais tourner le mur · clique sur un projet</p>
-  <button class="mono avancer" id="avancer" type="button">Avancer vers les réels <span aria-hidden="true">↓</span></button>
+  <p class="aide" id="aide">Faites tourner le mur, cliquez sur un projet.</p>
+  <div class="parole" id="parole">
+    <p class="parole-dit" aria-live="polite"></p>
+    <div class="parole-reponses"></div>
+  </div>
 </div>
 
 <section class="reels" id="reels" aria-label="Réels de communication">
   <div class="fenetres-rang">
     <button class="fenetre" id="fenetre-basic" type="button">
       <video muted loop playsinline preload="none"></video>
-      <i class="coin a"></i><i class="coin b"></i><i class="coin c"></i><i class="coin d"></i>
-      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="mono fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
+      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
     </button>
     <button class="fenetre" id="fenetre-avance" type="button">
       <video muted loop playsinline preload="none"></video>
-      <i class="coin a"></i><i class="coin b"></i><i class="coin c"></i><i class="coin d"></i>
-      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="mono fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
+      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
     </button>
   </div>
   <div class="reels-texte">
     <h2 class="nom">Réels <i>de communication</i></h2>
-    <p class="accroche">Basic ou avancé : choisis une fenêtre.</p>
-    <button class="mono avancer" id="avancer2" type="button">Avancer vers le graphisme <span aria-hidden="true">↓</span></button>
+    <p class="accroche">Basic ou avancé, choisissez une fenêtre.</p>
+    <button class="avancer" id="avancer2" type="button"><span>Vers le graphisme</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
   </div>
 </section>
 
@@ -67,8 +70,8 @@
   <div class="reels-texte">
     <h2 class="nom">Graphisme <i>et photographie</i></h2>
     <p class="accroche">De la feuille blanche à l’image finie.</p>
-    <p class="mono aide" id="aideGraph">Clique sur une création</p>
-    <button class="mono avancer" id="avancer3" type="button">Avancer vers la communication <span aria-hidden="true">↓</span></button>
+    <button class="bouton" id="btnGalerie" type="button">Voir toutes les créations</button>
+    <button class="avancer" id="avancer3" type="button"><span>Vers la communication</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
   </div>
 </section>
 
@@ -76,7 +79,7 @@
   <div class="objets" id="objets"></div>
   <div class="reels-texte">
     <h2 class="nom">Communication <i>et management</i></h2>
-    <button class="mono avancer" id="avancer4" type="button">Avancer vers le contact <span aria-hidden="true">↓</span></button>
+    <button class="avancer" id="avancer4" type="button"><span>Vers le contact</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
   </div>
 </section>
 
@@ -84,32 +87,62 @@
   <div class="reels-texte">
     <h2 class="nom">Contact</h2>
     <p class="coordonnees" id="coordonnees"></p>
+    <button class="avancer" id="retourAccueil" type="button"><span>Revenir à l’accueil</span><svg class="fleche monte" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+  </div>
+</section>
+
+<section class="galerie" id="galerie" role="dialog" aria-modal="true" aria-label="Graphisme et photographie, toutes les créations" inert>
+  <nav class="gal-menu" id="galMenu" aria-label="Les créations"></nav>
+  <div class="gal-page">
+    <div class="gal-haut">
+      <button class="bouton" id="galTout" type="button">Toutes les créations</button>
+      <button class="bouton" id="galFermer" type="button">Fermer</button>
+    </div>
+    <div class="gal-planche" id="galPlanche"></div>
+    <article class="gal-vue" id="galVue" inert>
+      <div class="gal-image" id="galImage"></div>
+      <div class="gal-bas">
+        <div>
+          <h2 class="fiche-titre" id="galTitre"></h2>
+          <p class="gal-pour" id="galPour"></p>
+          <p class="gal-texte" id="galTexte"></p>
+          <p class="gal-lien" id="galLien"></p>
+        </div>
+        <div class="gal-suite">
+          <button class="bouton" id="galAvant" type="button">Précédente</button>
+          <button class="bouton" id="galApres" type="button">Suivante</button>
+        </div>
+      </div>
+    </article>
   </div>
 </section>
 
 <div class="lecteur" id="lecteur" role="dialog" aria-hidden="true" aria-labelledby="lecteurTitre">
   <div class="lecteur-boite">
     <div class="lecteur-video" id="lecteurVideo"></div>
-    <p class="mono fiche-cat" id="lecteurCat"></p>
-    <h2 class="fiche-titre" id="lecteurTitre"></h2>
-    <p class="fiche-texte" id="lecteurPour"></p>
-    <div class="lecteur-actions">
-      <button class="mono" id="lecteurAvant" type="button">← Précédent</button>
-      <button class="mono" id="lecteurApres" type="button">Suivant →</button>
-      <button class="mono" id="lecteurFermer" type="button">Fermer</button>
+    <div class="lecteur-bas">
+      <div>
+        <h2 class="fiche-titre" id="lecteurTitre"></h2>
+        <p class="fiche-cat"><span id="lecteurPour"></span><span id="lecteurCat"></span></p>
+      </div>
+      <div class="lecteur-actions">
+        <button class="bouton" id="lecteurAvant" type="button">Précédent</button>
+        <button class="bouton" id="lecteurApres" type="button">Suivant</button>
+      </div>
     </div>
   </div>
+  <button class="bouton lecteur-fermer" id="lecteurFermer" type="button">Fermer</button>
 </div>
 
-<p class="etiquette mono" id="etiquette" aria-hidden="true"></p>
+<p class="etiquette" id="etiquette" aria-hidden="true"></p>
 
 <section class="fiche" id="fiche" aria-hidden="true" aria-labelledby="ficheTitre" role="dialog">
   <div class="fiche-media" id="ficheMedia"></div>
-  <p class="mono fiche-cat" id="ficheCat"></p>
   <h2 class="fiche-titre" id="ficheTitre"></h2>
+  <p class="fiche-cat" id="ficheCat"></p>
   <p class="fiche-texte" id="ficheTexte"></p>
   <div class="fiche-actions" id="ficheActions"></div>
-  <button class="mono fermer" id="fermer" type="button">Remettre au mur <span aria-hidden="true">· Échap</span></button>
+  <button class="bouton fermer" id="fermer" type="button">Remettre au mur</button>
 </section>
 
 <main class="grille" id="grille" hidden></main>

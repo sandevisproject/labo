@@ -43,7 +43,8 @@ export async function creerJardin({ THREE, APP, gsap, uAsp }) {
     u,
     // elle tombe du ciel, éteinte, ralentit au-dessus de l'eau, puis s'allume
     entrer() { gsap.killTweensOf([u.uHaut, u.uLum]); u.uHaut.value = 1.15; u.uLum.value = 0; gsap.to(u.uHaut, { value: 0, duration: 3.4, delay: .5, ease: 'back.out(1.05)' }); gsap.to(u.uLum, { value: 1, duration: 1.8, delay: 1.5, ease: 'power2.inOut' }); },
-    sortir() { gsap.killTweensOf([u.uHaut, u.uLum]); gsap.to(u.uLum, { value: 0, duration: .5 }); },
+    // avec le film, la grappe remonte d'abord : le film montre le jardin sans elle
+    sortir(film) { gsap.killTweensOf([u.uHaut, u.uLum]); gsap.to(u.uLum, { value: 0, duration: .5 }); return film ? gsap.to(u.uHaut, { value: 1.15, duration: 1.1, ease: 'power2.in' }).then(() => {}) : null; },
     dessiner(renderer, camera, force, dt, t) { u.uForce.value = force; u.uT.value = t; renderer.render(scene, camera); }
   };
 }

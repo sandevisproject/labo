@@ -1,0 +1,19 @@
+{
+  "_mode_d_emploi": "Ce que dit le personnage de l’accueil. Chaque étape a une phrase (dit) et des réponses. Une réponse mène à une autre étape (vers), à une salle (salle : 1 réels, 2 graphisme, 3 communication, 4 contact) ou à la page de tous les projets (grille).",
+  "debut": { "dit": ["Bonjour, moi c’est Brian.", "Vous venez voir mon travail, ou jouer ?"], "reponses": [
+    { "texte": "Voir votre travail", "vers": "travail" },
+    { "texte": "Jouer", "vers": "jeux" },
+    { "texte": "Vous contacter", "salle": 4 } ] },
+  "travail": { "dit": ["Par quoi on commence ?"], "reponses": [
+    { "texte": "Les réels", "salle": 1 },
+    { "texte": "Le graphisme", "salle": 2 },
+    { "texte": "La communication", "salle": 3 },
+    { "texte": "Tout voir d’un coup", "grille": true } ] },
+  "jeux": { "dit": ["J’ai créé des jeux, ils arrivent bientôt ici.", "En attendant, je vous montre mon travail ?"], "reponses": [
+    { "texte": "Oui, montrez-moi", "vers": "travail" },
+    { "texte": "Revenir au début", "vers": "debut" } ] },
+  "retour": { "dit": ["Vous revoilà.", "On continue la visite ?"], "reponses": [
+    { "texte": "Voir votre travail", "vers": "travail" },
+    { "texte": "Jouer", "vers": "jeux" },
+    { "texte": "Vous contacter", "salle": 4 } ] }
+}

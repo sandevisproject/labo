@@ -1,0 +1,63 @@
+// La galerie de la salle graphisme : une feuille de papier qui se déroule par-dessus la salle.
+// À gauche le menu des créations, à droite toute la planche, ou une création en grand. Tout vient de projets.json.
+export function creerGalerie({ projets, vignette, esc, calme }) {
+  const $ = s => document.querySelector(s), G = $('#galerie'), planche = $('#galPlanche'), menu = $('#galMenu'), vue = $('#galVue'), grande = $('#galImage');
+  const groupes = [...new Set(projets.map(p => p.pour))].map(pour => ({ pour, l: projets.filter(p => p.pour === pour) })), P = groupes.flatMap(g => g.l), n = P.length;
+  menu.innerHTML = groupes.map(g => `<h3>${esc(g.pour)}</h3><ul>${g.l.map(p => `<li><button type="button" data-i="${P.indexOf(p)}"><span>${esc(p.titre)}</span></button></li>`).join('')}</ul>`).join('');
+  planche.innerHTML = P.map((p, i) => `<button type="button" class="vignette" data-i="${i}" aria-label="${esc(p.titre)}, ${esc(p.pour)}"><img alt="" decoding="async"><span class="vignette-nom" aria-hidden="true">${esc(p.titre)}</span></button>`).join('');
+  const cases = [...planche.children], noms = [...menu.querySelectorAll('button')];
+  let images = null, rapports = P.map(() => 1), choisie = -1, ouverte = false, fin = null, depuis = null;
+
+  // les vignettes ne se chargent qu'en arrivant dans la salle
+  const charger = () => images ||= Promise.all(cases.map((c, i) => { const im = c.firstChild; im.src = vignette(P[i]); return im.decode().then(() => { rapports[i] = im.naturalWidth / im.naturalHeight; }, () => {}); })).then(ranger);
+
+  // la planche : des rangées pleines, rien n'est recadré ; sur ordinateur tout tient d'un coup d'œil
+  function ranger() {
+    if (!ouverte) return;
+    const W = planche.clientWidth, H = planche.clientHeight, large = matchMedia('(min-width: 900px)').matches, esp = large ? 16 : 12, bas = large ? 0 : 48;
+    const total = rapports.reduce((a, b) => a + b, 0), essai = nb => {
+      const lignes = [[]]; let s = 0;
+      rapports.forEach((r, i) => { if (s + r / 2 > total / nb * lignes.length && lignes.length < nb) lignes.push([]); lignes.at(-1).push(i); s += r; });
+      const h = lignes.map(l => (W - esp * (l.length - 1)) / l.reduce((a, i) => a + rapports[i], 0)); return { lignes, h, tout: h.reduce((a, b) => a + b + bas, 0) + esp * (lignes.length - 1) };
+    };
+    let e, k = 1;
+    if (large) { const c = [2, 3, 4, 5, 6].map(essai).map(e => ({ e, k: Math.min(1, H / e.tout) })); ({ e, k } = c.reduce((a, b) => b.k ** 2 * b.e.tout > a.k ** 2 * a.e.tout ? b : a)); } else e = essai(Math.max(1, Math.round(total * 170 / W)));
+    let y = 0;
+    e.lignes.forEach((l, j) => { let x = 0; for (const i of l) { const w = rapports[i] * e.h[j] * k; Object.assign(cases[i].style, { left: x + 'px', top: y + 'px', width: w + 'px', height: e.h[j] * k + bas + 'px' }); cases[i].firstChild.style.height = e.h[j] * k + 'px'; x += w + esp * k; } y += (e.h[j] + bas + esp) * k; });
+    planche.style.setProperty('--h', y + 'px');
+  }
+  const marquer = i => { noms.forEach((b, j) => { if (j === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); };
+  const survoler = i => { cases.forEach((c, j) => c.classList.toggle('loin', i >= 0 && j !== i)); if (choisie < 0) noms.forEach((b, j) => b.classList.toggle('vise', j === i)); };
+
+  function voir(i, sens) {
+    i = (i + n) % n; const p = P[i], avant = choisie < 0 ? cases[i].firstChild.getBoundingClientRect() : null; choisie = i; survoler(-1); noms.forEach(b => b.classList.remove('vise')); marquer(i);
+    G.classList.add('detail'); planche.inert = true; vue.inert = false; vue.scrollTop = 0; G.scrollTop = 0;
+    $('#galTitre').textContent = p.titre; $('#galPour').textContent = [p.pour, p.annee].filter(Boolean).join(', '); $('#galTexte').textContent = p.description || '';
+    $('#galLien').innerHTML = p.lien ? `<a class="bouton" href="${esc(p.lien.url)}" target="_blank" rel="noopener">${esc(p.lien.texte)}</a>` : '';
+    // la vignette tient la place, l'image fine la remplace dès qu'elle est prête
+    grande.style.setProperty('--r', rapports[i]); grande.innerHTML = `<img alt="${esc(p.titre)}" src="${esc(vignette(p))}">`; const im = grande.firstChild, fine = new Image(); fine.src = p.media; fine.decode().then(() => { if (choisie === i) im.src = p.media; }, () => {});
+    for (const j of [i + 1, i - 1]) new Image().src = P[(j + n) % n].media;
+    if (calme) return;
+    const b = im.getBoundingClientRect();
+    if (avant && avant.width && b.width) im.animate([{ transformOrigin: '0 0', transform: `translate(${avant.left - b.left}px,${avant.top - b.top}px) scale(${avant.width / b.width},${avant.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.1,1)' });
+    else im.animate([{ opacity: 0, transform: `translateX(${sens * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  function toutVoir() { const i = choisie; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; ranger(); if (i >= 0) cases[i].focus({ preventScroll: matchMedia('(min-width: 900px)').matches }); }
+
+  const autres = ['.haut', '#graphisme', '#scene'].map($);
+  function ouvrir(apres) {
+    if (ouverte) return; ouverte = true; fin = apres; depuis = document.activeElement; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; G.scrollTop = 0;
+    G.inert = false; G.classList.add('ouverte'); autres.forEach(a => { a.inert = true; }); ranger(); charger().then(ranger); $('#galFermer').focus({ preventScroll: true });
+  }
+  function fermer() { if (!ouverte) return; ouverte = false; G.classList.remove('ouverte'); G.inert = true; autres.forEach(a => { a.inert = false; }); survoler(-1); depuis && depuis.focus && depuis.focus({ preventScroll: true }); fin && fin(); }
+
+  const indice = e => { const b = e.target.closest('[data-i]'); return b ? +b.dataset.i : -1; };
+  for (const z of [menu, planche]) { z.addEventListener('click', e => { const i = indice(e); if (i >= 0 && i !== choisie) voir(i, i > choisie ? 1 : -1); }); }
+  if (matchMedia('(hover: hover)').matches) for (const z of [menu, planche]) { z.addEventListener('pointerover', e => survoler(choisie < 0 ? indice(e) : -1)); z.addEventListener('pointerleave', () => survoler(-1)); }
+  $('#galAvant').onclick = () => voir(choisie - 1, -1); $('#galApres').onclick = () => voir(choisie + 1, 1); $('#galTout').onclick = toutVoir; $('#galFermer').onclick = fermer;
+  addEventListener('keydown', e => { if (!ouverte) return; if (e.key === 'Escape') { choisie < 0 ? fermer() : toutVoir(); } if (choisie >= 0 && e.key === 'ArrowRight') voir(choisie + 1, 1); if (choisie >= 0 && e.key === 'ArrowLeft') voir(choisie - 1, -1); });
+  let gx = null; vue.addEventListener('touchstart', e => { gx = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  vue.addEventListener('touchend', e => { if (!gx) return; const dx = e.changedTouches[0].clientX - gx[0], dy = e.changedTouches[0].clientY - gx[1]; gx = null; if (Math.abs(dx) > 50 && Math.abs(dx) > 1.6 * Math.abs(dy)) voir(choisie + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }, { passive: true });
+  addEventListener('resize', ranger);
+  return { ouvrir, fermer, charger, get ouverte() { return ouverte; } };
+}

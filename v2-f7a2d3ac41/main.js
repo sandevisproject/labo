@@ -20,12 +20,12 @@ const MISSIONS = await fetch('missions.json').then(r => r.json());
 const LOGO_D = (await fetch('logo.svg').then(r => r.text())).match(/ d="([^"]+)"/)[1];
 
 $('#nom').innerHTML = `${esc(S.nom)} <i>${esc(S.prenom)}</i>`;
-$('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Fais tourner le mur · touche un projet'; if (MOBILE) { $('#btnGrille').textContent = 'Grille'; $('#aideGraph').textContent = 'Glisse pour suivre le ruban · touche une création'; }
+$('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Faites tourner le mur, touchez un projet.';
 $('#lienInsta').href = S.instagram;
 // les coordonnées viennent de projets.json (« site ») ; un champ vide ne s'affiche pas
 const COORD = [S.mail && `<a href="mailto:${esc(S.mail)}">${esc(S.mail)}</a>`, S.instagram && `<a href="${esc(S.instagram)}" target="_blank" rel="noopener">@${esc(S.instagram.replace(/\/+$/, '').split('/').pop())}</a>`].filter(Boolean).join('');
 $('#coordonnees').innerHTML = COORD;
-$('#chargePath').setAttribute('d', LOGO_D);
+$('#chargePath').setAttribute('d', LOGO_D); $('#marquePath').setAttribute('d', LOGO_D);
 
 function webgl() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
@@ -36,14 +36,14 @@ const MODE_3D = !CALME && webgl() && location.hash !== '#grille';
 const fiche = $('#fiche');
 let surFermeture = null;
 function remplirFiche(p, avecMedia) {
-  $('#ficheCat').textContent = [CAT[p.categorie], p.pour, p.annee].filter(Boolean).join(' · ');
+  $('#ficheCat').textContent = [p.pour, CAT[p.categorie].toLowerCase(), p.annee].filter(Boolean).join(', ');
   $('#ficheTitre').textContent = p.titre;
   $('#ficheTexte').textContent = p.description || '';
   const m = $('#ficheMedia');
   m.innerHTML = !avecMedia ? '' : estVideo(p)
     ? `<video src="${esc(p.media)}" poster="${esc(p.vignette)}" controls playsinline preload="metadata"></video>`
     : `<img src="${esc(p.media)}" alt="${esc(p.titre)}">`;
-  $('#ficheActions').innerHTML = p.lien ? `<a href="${esc(p.lien.url)}" target="_blank" rel="noopener">${esc(p.lien.texte)} ↗</a>` : '';
+  $('#ficheActions').innerHTML = p.lien ? `<a class="bouton" href="${esc(p.lien.url)}" target="_blank" rel="noopener">${esc(p.lien.texte)} ↗</a>` : '';
 }
 function montrerFiche() { fiche.classList.add('ouverte'); fiche.setAttribute('aria-hidden', 'false'); $('#fermer').focus({ preventScroll: true }); }
 function cacherFiche() {
@@ -58,7 +58,7 @@ const lecteur = $('#lecteur');
 let lecture = null, apresLecture = null;
 function lire(k, i = 0) {
   const R_ = REELS[k], n = R_.videos.length; i = (i + n) % n; const v = R_.videos[i]; lecture = { k, i };
-  $('#lecteurCat').textContent = `Réel ${R_.titre.toLowerCase()} · ${i + 1} / ${n}`;
+  $('#lecteurCat').textContent = `${R_.titre}, ${i + 1} sur ${n}`;
   $('#lecteurTitre').textContent = v.titre; $('#lecteurPour').textContent = v.pour || '';
   $('#lecteurVideo').innerHTML = `<video src="${esc(v.media)}" poster="${esc(v.affiche)}" controls playsinline autoplay></video>`;
   if (!lecteur.classList.contains('ouvert')) { lecteur.classList.add('ouvert'); lecteur.setAttribute('aria-hidden', 'false'); $('#lecteurFermer').focus({ preventScroll: true }); }
@@ -80,11 +80,11 @@ function grille() {
   g.innerHTML = `<header><h1 class="nom">${esc(S.nom)} <i>${esc(S.prenom)}</i></h1><p class="accroche">${esc(S.accroche)}</p></header>
     <div class="liste">${P.map((p, i) => `<figure><button type="button" data-i="${i}">
       <img src="${esc(vignette(p))}" alt="${esc(p.titre)}" loading="lazy">
-      <figcaption><b>${esc(p.titre)}</b><span class="mono">${esc(CAT[p.categorie])}${estVideo(p) ? ' · lire' : ''} · ${esc(p.pour || '')}</span></figcaption>
+      <figcaption><b>${esc(p.titre)}</b><span>${esc([p.pour, CAT[p.categorie].toLowerCase()].filter(Boolean).join(', '))}</span></figcaption>
     </button></figure>`).join('')}</div>` + ['basic', 'avance'].map(k => `<h2 class="fiche-titre grille-titre">Réels, ${esc(REELS[k].titre.toLowerCase())}</h2>
     <div class="liste">${REELS[k].videos.map((v, i) => `<figure><button type="button" data-k="${k}" data-v="${i}"><img src="${esc(v.affiche)}" alt="${esc(v.titre)}" loading="lazy">
-      <figcaption><b>${esc(v.titre)}</b><span class="mono">Lire · ${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">${esc(MISSIONS.management.nom)}</h2><h2 class="fiche-titre grille-titre">Contact</h2><p class="coordonnees">${COORD}</p>`;
-  for (const b of ['#btnAccueil', '#btnReels', '#btnGraph', '#btnBureau', '#btnContact']) $(b).hidden = true;
+      <figcaption><b>${esc(v.titre)}</b><span>${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">${esc(MISSIONS.management.nom)}</h2><h2 class="fiche-titre grille-titre">Contact</h2><p class="coordonnees">${COORD}</p>`;
+  $('#btnAccueil').onclick = () => { location.hash = ''; location.reload(); }; for (const b of ['#btnReels', '#btnGraph', '#btnBureau', '#btnContact']) $(b).hidden = true;
   let dernier = null;
   g.addEventListener('click', e => {
     const r = e.target.closest('button[data-k]'); if (r) { apresLecture = () => r.focus(); lire(r.dataset.k, +r.dataset.v); return; }
@@ -92,6 +92,7 @@ function grille() {
     dernier = b; remplirFiche(P[+b.dataset.i], true); montrerFiche();
   });
   surFermeture = () => { cacherFiche(); dernier && dernier.focus(); };
+  $('#fermer').textContent = 'Revenir aux projets';
   const btn = $('#btnGrille');
   if (!CALME && webgl()) { btn.textContent = 'Voir en 3D'; btn.onclick = () => { location.hash = ''; location.reload(); }; }
   else btn.hidden = true;
@@ -323,8 +324,19 @@ function scene3d() {
   }, { passive: false });
 
   /* d'une salle à l'autre */
-  let atelier = null, traversee2 = null, atelierPret = null;
-  const occupe = () => ouvert || (atelier && atelier.ouvert);
+  let atelier = null, atelierPret = null;
+  const films = {}, filmsPrets = {};      // passages 2 (plateau ↔ atelier), 3 (atelier ↔ bureau), 4 (bureau ↔ jardin)
+  function chargerFilm(k) {
+    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
+    return filmsPrets[k];
+  }
+  // toutes les créations, à plat : le ruban reste un décor, la galerie se déroule par-dessus la salle
+  let galerie = null, galerieA = 0;
+  const galeriePrete = import('./galerie.js').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
+  galeriePrete.catch(err => console.warn('galerie indisponible', err));
+  function ouvrirGalerie() { if (salle !== 2 || enRoute || !galerie || galerie.ouverte) return; montrerEtiquette(null); canvas.classList.remove('survol'); atelier.effleurer(false); galerieA = performance.now(); galerie.ouvrir(() => { pointeur.set(9, 9); repos = performance.now() + 400; }); }
+  $('#btnGalerie').onclick = ouvrirGalerie;
+  const occupe = () => ouvert || (galerie && galerie.ouverte);
   // chaque salle est dessinée une fois, sans être vue, pendant qu'on est à l'arrêt : images et effets sont prêts avant de partir
   const aChauffer = [];
   function chauffer() {
@@ -335,6 +347,11 @@ function scene3d() {
   let etape = '', imageF = 0, voile = 0, nuit = 1, noirDe = 0, part = 0, dansPlateau = false;   // état du passage
   const oeilT = new THREE.Vector3(), viseT = new THREE.Vector3(), posM = new THREE.Vector3();
   const HASH = ['', '#reels', '#graphisme', '#communication', '#contact'], avancer = d => aller(Math.max(0, Math.min(4, salle + d)));
+  // celui qui accueille, assis au pied du λ
+  let hote = null, dejaVenu = false;
+  function accueillir() { if (!hote || salle || !pret) return; hote.dire(dejaVenu ? 'retour' : 'debut'); dejaVenu = true; $('#parole').classList.add('vu'); }
+  import('./hote.js').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
+    .then(h => { hote = h; taille(); if (window.__labo) window.__labo.hote = h; if (pret) accueillir(); }).catch(err => console.warn('accueil indisponible', err));
   let jardin = null, jardinPret = null;
   function chargerJardin() {
     if (!jardinPret) { jardinPret = import('./jardin.js').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
@@ -348,45 +365,50 @@ function scene3d() {
   // l'atelier est lourd : on ne le charge que lorsqu'on approche
   function chargerAtelier() {
     if (!atelierPret) {
-      atelierPret = import('./atelier.js').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, projets: P, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp,
-        fiche: { montrer(p, fin) { remplirFiche(p, false); $('#fermer').firstChild.textContent = 'Reposer sur le ruban '; $('#graphisme').classList.remove('vu'); surFermeture = fin; montrerFiche(); }, cacher: cacherFiche, fini() { if (salle === 2 && !enRoute) $('#graphisme').classList.add('vu'); canvas.focus && canvas.focus(); } } }))
+      atelierPret = import('./atelier.js').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp }))
         .then(a => { atelier = a; taille(); aChauffer.push(() => { a.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.atelier = a; });
       atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
-      import('./traversee.js').then(m => m.creerTraversee({ THREE, APP, suite: '2' })).then(p => { traversee2 = p; taille(); if (window.__labo) window.__labo.traversee2 = p; }).catch(err => console.warn('deuxième traversée indisponible', err));
+      chargerFilm('2').catch(() => {});
     }
     return atelierPret;
   }
+  let coupure = null; import('./coupure.js').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
   async function aller(n) {
     if (enRoute || n === salle || occupe() || !pret) return;
-    const de = salle, sens = n > de ? 1 : 0, c2 = de + n === 3 && de * n > 0, proche = Math.abs(n - de) === 1 && de + n < 5; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
+    const de = salle, sens = n > de ? 1 : 0, proche = Math.abs(n - de) === 1, suite = proche && Math.min(de, n) > 0 ? String(Math.min(de, n) + 1) : ''; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
     try { await plateauPret; if (n === 2) await chargerAtelier(); if (n === 3) await chargerBureau(); if (n === 4) await chargerJardin(); } catch (err) { console.warn('salle indisponible', err); enRoute = false; return; }
     salle = n; document.body.classList.toggle('en-salle', !!n); document.body.classList.toggle('en-graph', n === 2); clearTimeout(minuteur);
     $('#accueil').classList.toggle('cache', !!n); $('#reels').classList.remove('vu', 'fenetres'); $('#graphisme').classList.remove('vu'); $('#communication').classList.remove('vu'); $('#contact').classList.remove('vu');
     [['#btnAccueil', 0], ['#btnReels', 1], ['#btnGraph', 2], ['#btnBureau', 3], ['#btnContact', 4]].forEach(([b, i]) => { if (i === n) $(b).setAttribute('aria-current', 'page'); else $(b).removeAttribute('aria-current'); });
     try { history.replaceState(null, '', n ? HASH[n] : location.pathname + location.search); } catch {}
-    if (n) videos.forEach(v => v.pause()); if (de === 1) plateau.sortir();
-    if (de === 2) await atelier.calmer(); if (de === 3) bureau.sortir(); if (n === 3) bureau.entrer(); if (de === 4) jardin.sortir();
-    // la vraie traversée ; si la vidéo ne part pas (téléphone en économie d'énergie…), un simple passage au noir
-    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, film = proche ? (c2 ? traversee2 : traversee) : null;
-    imageF = sens ? 0 : 1e3; voile = 0; plateau.regarder(); if (film && !calme) etape = (sens ? 'aller' : 'retour') + (c2 ? '2' : '');
+    $('#parole').classList.remove('vu'); if (n) videos.forEach(v => v.pause()); if (de === 1) plateau.sortir();
+        // la vraie traversée ; si la vidéo ne part pas (téléphone en économie d'énergie…), un simple passage au noir
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, film = proche && !calme ? (suite ? films[suite] : traversee) : null;
+    if (de === 2) { const c = atelier.calmer(); if (film || !coupure || calme) await c; } if (de === 3) { bureau.sortir(); if (film) await gsap.to({}, { duration: .9 }); } if (n === 3 && !film) bureau.entrer(); if (de === 4) await jardin.sortir(film);
+    imageF = sens ? 0 : 1e3; voile = 0; plateau.regarder(); if (film) etape = (sens ? 'aller' : 'retour') + suite;
     try {
-      if (calme || !film) throw new Error('sans film');
+      if (!film) throw new Error('sans film');
       await film.jouer(sens, (f, debut) => { imageF = f; voile = Math.min(1, debut); });
       // la vidéo reste sur sa dernière image pendant que l'image fixe, plus fine, la remplace
-      const o = { v: 1 }; etape = 'pose' + (c2 ? '2' : ''); await gsap.to(o, { v: 0, duration: .5, ease: 'none', onUpdate: () => { voile = o.v; } });
+      const o = { v: 1 }; etape = 'pose' + suite; if (n === 3) bureau.entrer(); if (n === 4) jardin.entrer(); await gsap.to(o, { v: 0, duration: .5, ease: 'none', onUpdate: () => { voile = o.v; } });
     } catch (err) {
-      const o = { v: 1 }; etape = 'noir'; noirDe = de; voile = 0;
-      await gsap.to(o, { v: 0, duration: .5, onUpdate: () => { nuit = o.v; } }); noirDe = n; if (n === 4) jardin.entrer();
+      const o = { v: 1 }, c = calme ? null : coupure; etape = 'noir'; noirDe = de; voile = 0;
+      if (c) {
+        await c.couper(); noirDe = n; if (n === 3) bureau.entrer(); if (n === 4) jardin.entrer();
+        await new Promise(oui => requestAnimationFrame(() => requestAnimationFrame(oui))); await c.baver();
+      } else {
+      await gsap.to(o, { v: 0, duration: .5, onUpdate: () => { nuit = o.v; } }); noirDe = n; if (n === 3) bureau.entrer(); if (n === 4) jardin.entrer();
       await gsap.to(o, { v: 1, duration: .8, onUpdate: () => { nuit = o.v; } });
+      }
     }
     etape = ''; avancee = n; nuit = 1; voile = 0; plateau.regarder(); enRoute = false; repos = performance.now() + 500;
-    if (!n) videos.forEach(v => v.play().catch(() => {}));
+    if (!n) { videos.forEach(v => v.play().catch(() => {})); accueillir(); }
     if (n === 1) { plateau.entrer(); traversee && traversee.preparerRetour(); $('#reels').classList.add('vu'); minuteur = setTimeout(() => $('#reels').classList.add('fenetres'), 2000); chargerAtelier().catch(() => {}); }
-    if (n === 2) { traversee2 && traversee2.preparerRetour(); atelier.entrer(); $('#graphisme').classList.add('vu'); chargerBureau().catch(() => {}); }
-    if (n === 3) { $('#communication').classList.add('vu'); chargerJardin().catch(() => {}); }
-    if (n === 4) $('#contact').classList.add('vu');
+    if (n === 2) { films[2] && films[2].preparerRetour(); atelier.entrer(); $('#graphisme').classList.add('vu'); galerie && galerie.charger(); chargerBureau().catch(() => {}); chargerFilm('3').catch(() => {}); }
+    if (n === 3) { $('#communication').classList.add('vu'); films[3] && films[3].preparerRetour(); chargerJardin().catch(() => {}); chargerFilm('4').catch(() => {}); }
+    if (n === 4) { films[4] && films[4].preparerRetour(); $('#contact').classList.add('vu'); }
   }
-  $('#btnAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = $('#avancer2').onclick = () => aller(2); $('#avancer').onclick = () => aller(1); $('#btnContact').onclick = $('#avancer4').onclick = () => aller(4); $('#btnBureau').onclick = $('#avancer3').onclick = () => aller(3);
+  $('#btnAccueil').onclick = $('#retourAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = $('#avancer2').onclick = () => aller(2); $('#btnContact').onclick = $('#avancer4').onclick = () => aller(4); $('#btnBureau').onclick = $('#avancer3').onclick = () => aller(3);
   apresLecture = () => { if (salle === 1) { plateau.entrer(); canvas.focus && canvas.focus(); } };
   function lireEcran(k) { plateau.sortir(); lire(k); }
   // les deux fenêtres : une vidéo qui tourne, son nom et son minutage
@@ -400,7 +422,6 @@ function scene3d() {
     v.ontimeupdate = () => { tc.textContent = `${nn(v.currentTime / 60)}:${nn(v.currentTime % 60)}:${nn(v.currentTime % 1 * 25)}`; };
   }
   canvas.addEventListener('pointerdown', e => {
-    if (atelier && atelier.ouvert) { atelier.fermer(); return; }
     if (ouvert) { fermer(); return; }   // toucher la scène autour du panneau ouvert le remet au mur
     tire = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; deplace = 0;
     canvas.setPointerCapture(e.pointerId); canvas.classList.add('tire');
@@ -423,10 +444,11 @@ function scene3d() {
     tire = null;
     // glisser vers le haut : on avance ; vers le bas : on revient
     if (!clic && pret && Math.abs(gy) > 60 && Math.abs(gy) > Math.abs(gx) * 1.4) { avancer(gy < 0 ? 1 : -1); return; }
-    if (salle === 2 && clic && !enRoute && !occupe()) { pointeur.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); const z = atelier.viser(pointeur); if (z) { montrerEtiquette(null); canvas.classList.remove('survol'); atelier.ouvrir(z); } return; }
+    if (salle === 2 && clic && !enRoute && !occupe()) { pointeur.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); if (atelier.viser(pointeur)) ouvrirGalerie(); return; }
     if (salle) return;
     if (clic && pret && !ouvert && !enRoute) {
       pointeur.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      if (hote && hote.touche(pointeur)) { hote.dire('debut'); return; }
       const m = viser(); if (m) ouvrir(m);
     }
   };
@@ -481,16 +503,16 @@ function scene3d() {
     if (estVideo(p)) {
       if (MOBILE) {
         // téléphone : pas de vidéo en texture, on la lit dans la fiche
-        const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Lire la vidéo ▸';
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'bouton'; b.textContent = 'Lire la vidéo';
         b.onclick = () => { $('#ficheMedia').style.display = 'block'; $('#ficheMedia').innerHTML = `<video src="${esc(p.media)}" controls playsinline autoplay></video>`; b.remove(); };
         act.prepend(b);
       } else {
         const vv = vidParProjet.get(p.id);
         if (vv) {
           videoOuverte = vv.v; vv.v.src = p.media; vv.v.muted = false; vv.v.play().catch(() => {});
-          const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Couper le son';
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'bouton'; b.textContent = 'Couper le son';
           b.onclick = () => { vv.v.muted = !vv.v.muted; b.textContent = vv.v.muted ? 'Mettre le son' : 'Couper le son'; };
-          const b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = 'Pause';
+          const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'bouton'; b2.textContent = 'Pause';
           b2.onclick = () => { if (vv.v.paused) { vv.v.play(); b2.textContent = 'Pause'; } else { vv.v.pause(); b2.textContent = 'Lecture'; } };
           act.prepend(b, b2);
         }
@@ -536,7 +558,7 @@ function scene3d() {
   function montrerEtiquette(m) {
     const et = $('#etiquette');
     if (!m || MOBILE) { et.classList.remove('vu'); return; }
-    et.textContent = `${m.userData.p.titre} · ${CAT[m.userData.p.categorie]}`;
+    const p = m.userData.p, sp = document.createElement('span'); sp.textContent = p.pour || CAT[p.categorie]; et.replaceChildren(p.titre, sp);
     et.classList.add('vu');
   }
 
@@ -550,7 +572,8 @@ function scene3d() {
     ecran.uAsp.value = camera.aspect / RAPPORT;
     if (plateau) { plateau.taille(innerWidth, innerHeight, renderer.getPixelRatio()); }
     if (traversee) traversee.taille(camera.aspect);
-    if (traversee2) traversee2.taille(camera.aspect);
+    Object.values(films).forEach(f => f.taille(camera.aspect));
+    if (hote) hote.taille(innerHeight, renderer.getPixelRatio());
     if (atelier) atelier.taille(innerWidth, innerHeight);
     if (bureau) bureau.taille(innerWidth, innerHeight, renderer.getPixelRatio());
   }
@@ -560,7 +583,8 @@ function scene3d() {
   // trajectoire de l'intro : la caméra plonge dans le tunnel puis se pose face au λ
   camera.position.copy(CAM); camera.lookAt(VISE);
 
-  function image() {
+  function image() { rendre(); if (coupure && coupure.active) coupure.dessiner(); }
+  function rendre() {
     const dt = Math.min(horloge.getDelta(), .05), t = horloge.elapsedTime;
     ciel.material.uniforms.uTime.value = t;
     allume.value = Math.min(1, Math.max(0, (intro - .05) / .5)) * (.94 + .06 * Math.sin(t * 9) * (intro < .6 ? 1 : 0));
@@ -573,12 +597,13 @@ function scene3d() {
 
     // survol
     if (pret && !salle && !enRoute && !ouvert && !tire && !MOBILE) {
-      const m = viser();
-      if (m !== survole) { survole = m; montrerEtiquette(m); canvas.classList.toggle('survol', !!m); }
+      const lui = hote && hote.touche(pointeur), m = lui ? null : viser();
+      if (m !== survole) { survole = m; montrerEtiquette(m); }
+      canvas.classList.toggle('survol', !!m || !!lui);
     }
     if (salle === 2 && atelier && !enRoute) {
       atelier.tenu = !!tire;
-      if (!MOBILE && !atelier.ouvert && !tire) { if (pointeur.x < 5) atelier.suivre(pointeur.x); const z = atelier.viser(pointeur); atelier.choisir(z); canvas.classList.toggle('survol', !!z); if (z !== survole) { survole = z; montrerEtiquette(z && { userData: { p: z.p } }); } }
+      if (!MOBILE && !tire && !occupe()) { if (pointeur.x < 5) atelier.suivre(pointeur.x); const z = pointeur.x < 5 && atelier.viser(pointeur); atelier.effleurer(z); canvas.classList.toggle('survol', z); }
     }
     const e = intro_e();
     for (const m of panneaux) {
@@ -606,21 +631,24 @@ function scene3d() {
     renderer.clear();
     // où en est la caméra : grande salle, traversée filmée, ou plateau
     const lieu = etape === 'noir' ? noirDe : etape.startsWith('pose') ? salle : etape ? -1 : avancee;
-    if (etape === 'aller2' || etape === 'retour2') {          // entre le plateau et l'atelier
-      const g = Math.min(imageF, traversee2.N - 1); traversee2.pose(g, oeilT, viseT); part = 1; traversee2.u.uAlpha.value = voile;
-      if (voile < 1) { if (etape === 'aller2') plateau.decor(renderer, coucheCam, 1, 1); else atelier.dessiner(renderer, coucheCam, 1, dt, t); }
-      if (voile > 0) renderer.render(traversee2.fond, coucheCam);
-      if (oeilT.z > -5) { plateau.regarder(oeilT, viseT); plateau.points3D(renderer, etape === 'retour2' && g < traversee2.N * .26, dt, t, 1); }
+    const passage = /^(aller|retour)([234])$/.exec(etape), couche2 = films[etape.slice(-1)];
+    if (passage) {          // plateau ↔ atelier ↔ bureau ↔ jardin : la salle quittée, puis la vraie prise de vue
+      const k = +passage[2], vers = passage[1] === 'aller', quittee = vers ? k - 1 : k; part = 1; couche2.u.uAlpha.value = voile;
+      if (voile < 1) { if (quittee === 1) plateau.decor(renderer, coucheCam, 1, 1); else [0, 0, atelier, bureau, jardin][quittee].dessiner(renderer, coucheCam, 1, dt, t); }
+      if (voile > 0) renderer.render(couche2.fond, coucheCam);
+      if (k === 2) { const g = Math.min(imageF, couche2.N - 1); couche2.pose(g, oeilT, viseT); if (oeilT.z > -5) { plateau.regarder(oeilT, viseT); plateau.points3D(renderer, !vers && g < couche2.N * .26, dt, t, 1); } }
       qualite(dt); requestAnimationFrame(image); return;
     }
-    if (lieu === 4) { part = 1; jardin.dessiner(renderer, coucheCam, nuit, dt, t); qualite(dt); requestAnimationFrame(image); return; }
-    if (lieu === 3) { part = 1; bureau.dessiner(renderer, coucheCam, nuit, dt, t); qualite(dt); requestAnimationFrame(image); return; }
+    const finPose = () => { if (voile > 0 && couche2 && etape.startsWith('pose')) { couche2.u.uAlpha.value = voile; renderer.render(couche2.fond, coucheCam); } };
+    if (lieu === 4) { part = 1; jardin.dessiner(renderer, coucheCam, nuit, dt, t); finPose(); qualite(dt); requestAnimationFrame(image); return; }
+    if (lieu === 3) { part = 1; bureau.dessiner(renderer, coucheCam, nuit, dt, t); finPose(); qualite(dt); requestAnimationFrame(image); return; }
     if (lieu === 2) {
+      if (occupe() && performance.now() - galerieA > 1200) { requestAnimationFrame(image); return; }      // cachée par la galerie : inutile de la redessiner
       part = 1; atelier.dessiner(renderer, coucheCam, nuit, dt, t);
-      if (voile > 0 && traversee2) { traversee2.u.uAlpha.value = voile; renderer.render(traversee2.fond, coucheCam); }
+      finPose();
       qualite(dt); requestAnimationFrame(image); return;
     }
-    const tv = etape.endsWith('2') ? traversee2 : traversee;
+    const tv = etape.endsWith('2') ? films[2] : traversee;
     const f = etape === 'aller' || etape === 'retour' ? imageF : 0, film = voile > 0 && tv && etape !== 'noir', chezReels = lieu === 1 ? 1 : 0;
     if (traversee && (etape === 'aller' || etape === 'retour')) {
       const g = Math.min(f, traversee.N - 1); traversee.pose(g, oeilT, viseT); camera.position.copy(oeilT); camera.lookAt(viseT); part = g / (traversee.N - 1);
@@ -645,6 +673,7 @@ function scene3d() {
     if (film) renderer.render(tv.devant, coucheCam);
     camera.layers.set(1);
     renderer.render(scene, camera);
+    camera.layers.set(0); if (hote && !film) hote.dessiner(renderer, pret && !salle && !ouvert, pointeur, dt, t, nuit);
     qualite(dt);
     requestAnimationFrame(image);
   }
@@ -693,7 +722,7 @@ function scene3d() {
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
       e: 1, duration: 4.2, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },
-      onComplete: () => { intro = 1; pret = true; const i = HASH.indexOf(location.hash); if (i > 0) aller(i); }
+      onComplete: () => { intro = 1; pret = true; accueillir(); const i = HASH.indexOf(location.hash); if (i > 0) aller(i); }
     });
     // un clic ou un défilement pendant l'intro l'accélère
     const presser = () => tl.timeScale(3.5);
