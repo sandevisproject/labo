@@ -1,10 +1,11 @@
 {
   "basic": { "titre": "Basic", "description": "", "boucle": "medias/reels/boucle-basic.mp4", "videos": [
-    { "titre": "Le garage", "pour": "Garçon Printemps", "media": "medias/reels/garage.mp4", "affiche": "medias/reels/garage.webp" },
-    { "titre": "Aux Trois Baudets", "pour": "Garçon Printemps", "media": "medias/reels/baudets.mp4", "affiche": "medias/reels/baudets.webp" },
-    { "titre": "Actrice", "pour": "Leila", "media": "medias/actrice-reel.mp4", "affiche": "medias/reels/actrice.webp" } ] },
+    { "titre": "Le garage", "pour": "Garçon Printemps", "media": "medias/reels/garage.mp4", "affiche": "medias/reels/garage.webp", "apercu": "medias/reels/apercu-garage.mp4" },
+    { "titre": "Aux Trois Baudets", "pour": "Garçon Printemps", "media": "medias/reels/baudets.mp4", "affiche": "medias/reels/baudets.webp", "apercu": "medias/reels/apercu-baudets.mp4" },
+    { "titre": "Actrice", "pour": "Leila", "media": "medias/actrice-reel.mp4", "affiche": "medias/reels/actrice.webp", "apercu": "medias/reels/apercu-actrice.mp4" } ] },
   "avance": { "titre": "Avancé", "description": "", "boucle": "medias/reels/boucle-avance.mp4", "videos": [
-    { "titre": "Le canapé", "pour": "Garçon Printemps", "media": "medias/reels/canape.mp4", "affiche": "medias/reels/canape.webp" },
-    { "titre": "La machine à laver", "pour": "Garçon Printemps", "media": "medias/reels/machine.mp4", "affiche": "medias/reels/machine.webp" },
-    { "titre": "L’accordéon", "pour": "Garçon Printemps", "media": "medias/reels/accordeon.mp4", "affiche": "medias/reels/accordeon.webp" } ] }
+    { "titre": "Le canapé", "pour": "Garçon Printemps", "media": "medias/reels/canape.mp4", "affiche": "medias/reels/canape.webp", "apercu": "medias/reels/apercu-canape.mp4" },
+    { "titre": "La machine à laver", "pour": "Garçon Printemps", "media": "medias/reels/machine.mp4", "affiche": "medias/reels/machine.webp", "apercu": "medias/reels/apercu-machine.mp4" },
+    { "titre": "L’accordéon", "pour": "Garçon Printemps", "media": "medias/reels/accordeon.mp4", "affiche": "medias/reels/accordeon.webp", "apercu": "medias/reels/apercu-accordeon.mp4" } ] },
+  "son": {"titre": "Le garage", "pour": "Garçon Printemps", "media": "medias/reels/garage-son.mp3", "onde": [100, 35, 48, 39, 18, 30, 100, 52, 37, 37, 50, 38, 92, 45, 57, 50, 41, 46, 95, 60, 45, 49, 39, 93, 68, 66, 46, 36, 60, 39, 69, 80, 40, 52, 55, 55, 70, 100, 58, 64, 60, 46, 32, 87, 24, 36, 31, 33, 64, 100, 49, 56, 55, 47, 36, 87, 31, 51, 35, 44, 51, 96, 40, 55, 55, 55, 49, 89, 64, 54, 62, 53, 82, 91, 46, 38, 37, 27, 30, 91, 43, 40, 40, 60, 56, 69, 80, 62, 69, 59, 50, 32, 95, 31, 35, 35, 40, 68, 90, 49, 65, 54, 52, 24, 94, 36, 54, 37, 37, 51, 98, 40, 55, 52, 41, 45, 93, 54, 50, 48, 58, 67, 88, 44, 42, 36, 34, 31, 95, 43, 54, 50, 43, 60, 100, 70, 59, 58, 53, 42, 82, 48, 31, 32, 34, 50, 93, 70, 58, 57, 55, 50, 65, 56, 38, 44, 35, 46, 61, 90, 51, 61, 61, 49, 55, 99, 63, 55, 58, 77, 36, 90, 38, 40, 35, 36, 35, 93, 29, 32]}
 }

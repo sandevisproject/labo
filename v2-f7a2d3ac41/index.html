@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1223e">
+<link rel="stylesheet" href="style.css?v=1223m">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -48,22 +48,18 @@
   </div>
 </div>
 
-<section class="reels" id="reels" aria-label="Réels de communication">
-  <div class="fenetres-rang">
-    <button class="fenetre" id="fenetre-basic" type="button">
-      <video muted loop playsinline preload="none"></video>
-      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
-    </button>
-    <button class="fenetre" id="fenetre-avance" type="button">
-      <video muted loop playsinline preload="none"></video>
-      <span class="fenetre-bas"><span class="fenetre-nom"></span><span class="fenetre-nb"></span><span class="mono fenetre-temps" aria-hidden="true">00:00:00</span></span>
-    </button>
-  </div>
-  <div class="reels-texte">
-    <h2 class="nom">Réels <i>de communication</i></h2>
-    <p class="accroche">Basic ou avancé, choisissez une fenêtre.</p>
-    <button class="avancer" id="avancer2" type="button"><span>Vers le graphisme</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
-  </div>
+<section class="reels recit" id="reels" aria-label="Réels de communication">
+  <div class="temps"><h2 data-mots>Vous faites un bon son.</h2></div>
+  <div class="temps"><h2 data-mots>Vous le publiez, et…</h2></div>
+  <div class="temps"><h2 data-mots>Puis vous commencez à publier régulièrement du contenu.</h2></div>
+  <div class="temps"><h2 data-mots>Et ça commence à streamer.</h2></div>
+  <div class="temps grand"><h2 data-mots>C’est là que j’interviens.</h2></div>
+  <div class="temps"><div class="travaux" id="travaux"></div></div>
+  <div class="temps"><p class="chemin"><span><b>De la stratégie</b></span> <span><b>à la direction artistique,</b></span> <span><b>puis de la captation</b></span> <span><b>au produit fini.</b></span></p></div>
+  <div class="temps fin"><h2 data-mots>Je suis là pour vous aider.</h2><p class="pas-que" data-mots>Mais pas que sur ça…</p></div>
+  <p class="compteur" id="compteur" aria-hidden="true"><b>0</b> <span>stream</span></p>
+  <button class="bouton ecouter" id="ecouter" type="button"><span>Écouter</span><span class="long">&nbsp;le son</span></button>
+  <button class="avancer" id="avancer2" type="button"><span>Voir mon travail</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
 </section>
 
 <section class="reels" id="graphisme" aria-label="Graphisme et photographie">
@@ -96,7 +92,7 @@
   <div class="gal-page">
     <div class="gal-haut">
       <button class="bouton" id="galTout" type="button">Toutes les créations</button>
-      <button class="bouton" id="galFermer" type="button">Voir la salle</button>
+      <button class="bouton voir-salle" id="galFermer" type="button">Voir la salle</button>
     </div>
     <div class="gal-planche" id="galPlanche"></div>
     <article class="gal-vue" id="galVue" inert>
@@ -148,6 +144,6 @@
 
 <main class="grille" id="grille" hidden></main>
 
-<script type="module" src="main.js?v=1223e"></script>
+<script type="module" src="main.js?v=1223m"></script>
 </body>
 </html>
