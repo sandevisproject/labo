@@ -3,6 +3,8 @@
 Site statique, sans installation : `index.html`, `style.css`, `morceau.js` (le morceau et ses variations), `app.js` (le moteur).
 Le son est généré dans le navigateur par Strudel.
 
+Les morceaux sont gardés dans le navigateur (`localStorage`, clés `live-morceau:…`) ou écrits dans le lien après `#m=`. Les deux retiennent la **place** de chaque valeur dans les listes de `morceau.js` : on ajoute à la fin des listes, on ne déplace et ne supprime rien, sinon les anciens liens changent de son.
+
 En local : `python -m http.server 5173 --bind 127.0.0.1`, puis http://localhost:5173
 
 ## Licences

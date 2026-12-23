@@ -4,7 +4,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later.
 
 {nom}   valeur cliquable        {@piste} nom de piste (couper / remettre)
 {~nom}  valeur d'un curseur      {+piste} outils ajoutés à la piste
-Tout est en la mineur : n'importe quelle combinaison sonne juste.
+{=nom}  tonalité du morceau
+Toutes les notes suivent la même gamme : n'importe quelle combinaison sonne juste.
+Les liens partagés retiennent la place de chaque valeur : on ajoute à la fin des listes, on ne déplace rien.
 */
 window.MORCEAU = {
   blocs: [
@@ -15,34 +17,34 @@ window.MORCEAU = {
     ] },
     { piste: 'drums', lignes: [
       '{@drums}: stack(',
-      '  s({kick}).distort(crasse).gain(1.1).duckorbit("2:3:4:5:6").duckattack(.17).duckdepth({pompe}),',
-      '  s({clap}).gain(.7).room(espace),',
-      '  s({charley}).gain("[.4 .22 .55 .28]*4"),',
-      '  s({shaker}).gain(.6).room(sine.range(0, .8).slow(8)).orbit(5),',
+      '  s({kick}).n({kickson}).distort(crasse).gain(1.1).duckorbit("2:3:4:5:6").duckattack(.17).duckdepth({pompe}).postgain(slider({~v_kick}, 0, 1.5)),',
+      '  s({clap}).n({clapson}).gain(.7).room(espace).postgain(slider({~v_clap}, 0, 1.5)),',
+      '  s({charley}).n({charleyson}).gain("[.4 .22 .55 .28]*4").postgain(slider({~v_charley}, 0, 1.5)),',
+      '  s({shaker}).n({shakerson}).gain(.6).room(sine.range(0, .8).slow(8)).orbit(5).postgain(slider({~v_shaker}, 0, 1.5)),',
       ')',
       '  {+drums}',
     ] },
     { piste: 'bassline', lignes: [
       '{@bassline}: n({basse})',
-      '  .add(n({voix})).scale("A1:minor").distort(crasse).distortvol(crasse.mul(-.2).add(1))',
+      '  .add(n({voix})).scale({=grave}).distort(crasse).distortvol(crasse.mul(-.2).add(1))',
       '  .layer(x => x.s({grain}).gain(.5), x => x.s("supersaw").gain(1.1)).detune(sine.range(.12, .45).slow(16))',
-      '  .lpf(filtre).ftype(\'24db\').lpq({acide}).release(.09).sustain(.8).room(espace.mul(.4)).orbit(2)',
+      '  .lpf(filtre).ftype(\'24db\').lpq({acide}).release(.09).sustain(.8).room(espace.mul(.4)).orbit(2).postgain(slider({~v_bassline}, 0, 1.5))',
       '  {+bassline}',
     ] },
     { piste: 'arp', lignes: [
-      '{@arp}: n({arpnotes}).fast({vitesse}).scale("A4:minor").s({arpson})',
+      '{@arp}: n({arpnotes}).fast({vitesse}).scale({=aigu}).s({arpson})',
       '  .sometimesBy(.15, x => x.scaleTranspose(7)).decay({pince}).sustain(0)',
-      '  .lpf(filtre).lpq(4).gain(1.2).room(espace).roomsize(4).orbit(3)',
+      '  .lpf(filtre).lpq(4).gain(1.2).room(espace).roomsize(4).orbit(3).postgain(slider({~v_arp}, 0, 1.5))',
       '  {+arp}',
     ] },
     { piste: 'chops', lignes: [
-      '{@chops}: s({sample}).slice(8, {tranches}).clip(1).speed({lecture})',
-      '  .hpf(180).gain(.8).room(espace).orbit(4)',
+      '{@chops}: s({sample}).slice(8, {tranches}).clip(1).note({=hauteur}).speed({lecture})',
+      '  .hpf(180).gain(.8).room(espace).orbit(4).postgain(slider({~v_chops}, 0, 1.5))',
       '  {+chops}',
     ] },
     { piste: 'lead', lignes: [
-      '{@lead}: n({leadnotes}).scale("A4:minor").s({leadson}).release(.15)',
-      '  .lpf(filtre).lpq(3).distort(crasse.mul(.5)).gain(.7).delay(.35).room(espace).orbit(6)',
+      '{@lead}: n({leadnotes}).scale({=aigu}).s({leadson}).release(.15)',
+      '  .lpf(filtre).lpq(3).distort(crasse.mul(.5)).gain(.7).delay(.35).room(espace).orbit(6).postgain(slider({~v_lead}, 0, 1.5))',
       '  {+lead}',
     ] },
   ],
@@ -52,7 +54,25 @@ window.MORCEAU = {
     filtre: { nom: 'filtre', min: 400, max: 4000, depart: 900, pas: 1, log: true, aide: 'à gauche sourd, à droite brillant' },
     espace: { nom: 'réverbération', min: 0, max: 1, depart: 0.3, pas: 0.01, aide: 'plus ou moins d’espace' },
     crasse: { nom: 'saturation', min: 0, max: 3, depart: 0.4, pas: 0.01, aide: 'plus ou moins sale' },
+    ...Object.fromEntries(['kick', 'clap', 'charley', 'shaker', 'bassline', 'arp', 'chops', 'lead']
+      .map((id) => ['v_' + id, { nom: 'volume', min: 0, max: 1.5, depart: 1, pas: 0.01, aide: 'volume de ce son' }])),
   },
+
+  // la tonalité : note de base et gamme, pour tout le morceau
+  // les samples ne contiennent que la do ré mi sol, communs aux trois gammes
+  bases: [
+    { nom: 'la', grave: 'A1', aigu: 'A4', hauteur: 36, demi: 9 },
+    { nom: 'do', grave: 'C2', aigu: 'C5', hauteur: 39, demi: 0 },
+    { nom: 'ré', grave: 'D2', aigu: 'D5', hauteur: 41, demi: 2 },
+    { nom: 'mi', grave: 'E1', aigu: 'E4', hauteur: 31, demi: 4 },
+    { nom: 'fa', grave: 'F1', aigu: 'F4', hauteur: 32, demi: 5 },
+    { nom: 'sol', grave: 'G1', aigu: 'G4', hauteur: 34, demi: 7 },
+  ],
+  gammes: [
+    { nom: 'mélancolique', code: 'minor', pas: [0, 2, 3, 5, 7, 8, 10] },
+    { nom: 'sombre', code: 'phrygian', pas: [0, 1, 3, 5, 7, 8, 10] },
+    { nom: 'planante', code: 'dorian', pas: [0, 2, 3, 5, 7, 9, 10] },
+  ],
 
   // chaque ligne : [ce qui s'écrit dans le code, l'aide au survol]
   // on part de rien : les sons à ajouter un par un
@@ -83,10 +103,34 @@ window.MORCEAU = {
     drums: 'batterie', bassline: 'basse', arp: 'arpège', chops: 'voix', lead: 'mélodie', mix: 'tempo et ambiance',
     kick: 'grosse caisse', pompe: 'pompage', clap: 'claquement', charley: 'cymbales', shaker: 'shaker',
     basse: 'notes', voix: 'accord', grain: 'son', acide: 'acidité', arpnotes: 'notes', vitesse: 'vitesse', arpson: 'son', pince: 'longueur',
+    kickson: 'son du kick', clapson: 'son du claquement', charleyson: 'son des cymbales', shakerson: 'son du shaker',
     sample: 'son', tranches: 'rythme', lecture: 'lecture', leadnotes: 'notes', leadson: 'son',
   },
 
   valeurs: {
+    kickson: [
+      ['0', 'rond et droit'],
+      ['1', 'dur et saturé'],
+      ['2', 'sec et claquant'],
+      ['3', 'profond, tout en graves'],
+      ['4', 'hardcore'],
+    ],
+    clapson: [
+      ['0', 'claquement de mains'],
+      ['1', 'caisse claire'],
+      ['2', 'petit coup sec'],
+      ['3', 'claquement de doigts'],
+    ],
+    charleyson: [
+      ['0', 'métalliques'],
+      ['1', 'plus sèches'],
+      ['2', 'cloche de cymbale'],
+    ],
+    shakerson: [
+      ['0', 'shaker'],
+      ['1', 'tambourin'],
+      ['2', 'petit clic'],
+    ],
     leadnotes: [
       ['"<[4@6 3@2 2@8] [0@6 2@2 3@8]>"', 'longue plainte'],
       ['"<[7@3 6@3 4@10] [7@3 9@3 6@10]>"', 'plus haute'],
@@ -94,6 +138,10 @@ window.MORCEAU = {
       ['"<[4@12 ~@4] [6@12 ~@4] [3@12 ~@4] [2@12 ~@4]>"', 'plus lente'],
       ['"[7 ~ 7 ~ 6 ~ 4 ~ 7 ~ 9 ~ 6 ~ 4 ~]"', 'plus saccadée'],
       ['"<[0@2 4@2 3@4 2@2 0@6] [0@2 4@2 6@4 7@8]>"', 'comme une question'],
+      ['"<[0@2 ~@2 1@2 ~@2 0@8] [0@2 ~@2 3@2 ~@2 1@8]>"', 'menaçante'],
+      ['"[0@2 0 0 3@2 0 0 4@2 0 0 3@2 2@2]"', 'entêtante'],
+      ['"<[7@2 ~ 7 ~@2 6@2 ~@4 4@4] [7@2 ~ 7 ~@2 9@2 ~@4 6@4]>"', 'comme un appel'],
+      ['"<0 2 1 3>"', 'une longue nappe'],
     ],
     leadson: [
       ['"supersaw"', 'large et rave'],
@@ -102,6 +150,8 @@ window.MORCEAU = {
       ['"triangle"', 'plus doux'],
       ['"pulse"', 'plus nasal'],
       ['"sine"', 'comme un sifflet'],
+      ['"sawtooth,square"', 'plus épais'],
+      ['"supersaw,sine"', 'large avec du corps'],
     ],
     kick: [
       ['"bd*4"', 'droit, sur chaque temps'],
@@ -110,6 +160,12 @@ window.MORCEAU = {
       ['"bd [~ bd] bd [bd ~ ~ bd]"', 'plus nerveux'],
       ['"bd*8"', 'deux fois plus rapide'],
       ['"bd ~ bd ~"', 'plus d’air'],
+      ['"<[bd*4] [bd bd bd [bd bd bd bd]]>"', 'roulement une mesure sur deux'],
+      ['"bd [bd ~ ~ bd] bd [~ ~ bd ~]"', 'au galop'],
+      ['"bd ~ [~ bd] ~"', 'au ralenti'],
+      ['"bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~"', 'breakbeat'],
+      ['"bd ~ [~ ~ bd ~] bd"', 'trébuche'],
+      ['"bd(5,16)"', 'tribal'],
     ],
     pompe: [
       ['.8', 'le kick fait pomper'],
@@ -126,6 +182,10 @@ window.MORCEAU = {
       ['"~ cp ~ [cp cp cp cp]"', 'une rafale à la fin'],
       ['"~ [cp ~ ~ cp] ~ cp"', 'plus syncopé'],
       ['"<~ [~ ~ ~ cp]>"', 'presque absent'],
+      ['"~ ~ ~ cp"', 'une fois par mesure'],
+      ['"~ cp [~ cp] ~"', 'décalé'],
+      ['"cp(3,8)"', 'tribal'],
+      ['"<[~ cp ~ cp] [~ cp ~ [cp cp]]>"', 'relance une mesure sur deux'],
     ],
     charley: [
       ['"hh*16"', 'régulier et rapide'],
@@ -134,6 +194,11 @@ window.MORCEAU = {
       ['"[hh*4 hh*8]*2"', 'accélère et ralentit'],
       ['"hh*32"', 'deux fois plus rapide'],
       ['"[~ oh]*4"', 'plus d’espace'],
+      ['"[~ hh]*4"', 'à contretemps'],
+      ['"hh(11,16)"', 'tribales'],
+      ['"[hh ~ oh ~]*4"', 'respirent'],
+      ['"hh*8"', 'simples'],
+      ['"[hh hh ~ hh]*4"', 'à trous'],
     ],
     shaker: [
       ['"sh*16"', 'continu'],
@@ -142,6 +207,9 @@ window.MORCEAU = {
       ['"sh*8"', 'plus calme'],
       ['"[sh sh*2]*4"', 'galope'],
       ['"sh*24"', 'triolets serrés'],
+      ['"sh(7,16)"', 'tribal'],
+      ['"[~ ~ sh sh]*4"', 'relance chaque temps'],
+      ['"[sh ~ ~ sh]*4"', 'boite'],
     ],
     basse: [
       ['"<[0@3 0@2 2@3 0@5 -1@3] [0@3 0@2 3@3 2@5 -1@3] [-2@3 -2@2 0@3 -2@5 -3@3] [-1@3 -1@2 2@3 -1@6 3@2]>"', 'bancale'],
@@ -150,6 +218,12 @@ window.MORCEAU = {
       ['"<[0@10 2@6] [-2@10 0@6] [-1@10 3@6] [-3@10 -1@6]>"', 'plus mélancolique'],
       ['"<[0 0@2 0 0@2 2 0@2 0 -1@2 0@4]>"', 'plus hypnotique'],
       ['"<[0@3 4@2 3@3 2@5 0@3] [-2@3 2@2 0@3 -1@5 -3@3]>"', 'plus rave'],
+      ['"[~ 0 0 0]*4"', 'roulante'],
+      ['"[~ 0]*4"', 'à contretemps'],
+      ['"<[0@3 0@3 0@2 0@3 0@3 1@2] [0@3 0@3 0@2 0@3 1@3 -1@2]>"', 'menaçante'],
+      ['"[0 0 7 0 ~ 0 3 0 0 7 0 ~ 1 0 -1 0]"', 'ligne acide'],
+      ['"[0 7 0 0 5 0 7 3 0 0 7 0 4 0 2 7]"', 'acide bavarde'],
+      ['"<0 0 -2 -1>"', 'une seule longue note'],
     ],
     voix: [
       ['"0,4,9"', 'accord ouvert'],
@@ -158,6 +232,8 @@ window.MORCEAU = {
       ['"0,7,9"', 'plus tendu'],
       ['"0,7,11"', 'plus haut'],
       ['"0,2,4"', 'plus épais'],
+      ['"0"', 'une seule note'],
+      ['"0,7"', 'à l’octave'],
     ],
     grain: [
       ['"square"', 'creux et massif'],
@@ -166,6 +242,7 @@ window.MORCEAU = {
       ['"square,sawtooth"', 'plus gros'],
       ['"sine"', 'plus profond'],
       ['"pulse"', 'plus nasal'],
+      ['"sawtooth,triangle"', 'sale mais rond'],
     ],
     acide: [
       ['6', 'un peu acide'],
@@ -174,6 +251,8 @@ window.MORCEAU = {
       ['0', 'tout doux'],
       ['2', 'plus lisse'],
       ['4', 'à peine acide'],
+      ['14', 'qui couine'],
+      ['18', 'qui hurle'],
     ],
     arpnotes: [
       ['"0 2 4 7 4 2 9 7"', 'monte et redescend'],
@@ -182,6 +261,11 @@ window.MORCEAU = {
       ['"0 ~ 4 7 ~ 2 4 ~"', 'plus troué'],
       ['"0 3 4 6 7 6 4 3"', 'plus mystérieux'],
       ['"9 7 4 2 7 4 2 0"', 'tombe en cascade'],
+      ['"0 0 1 0 0 0 3 0"', 'une note qui gratte'],
+      ['"0 4 7 11 7 4"', 'grands sauts'],
+      ['"[0,4] ~ ~ [0,4] ~ ~ [2,6] ~"', 'accords'],
+      ['"7 7 7 7 6 6 4 4"', 'descend l’escalier'],
+      ['"0 ~ ~ 2 ~ ~ 4 ~"', 'boite un peu'],
     ],
     vitesse: [
       ['"<2 4>"', 'alterne rapide et très rapide'],
@@ -190,6 +274,9 @@ window.MORCEAU = {
       ['"<1 2>"', 'plus lent'],
       ['"<2 2 2 4>"', 'accélère de temps en temps'],
       ['"<1 4>"', 'grand écart'],
+      ['"1"', 'posé'],
+      ['"2"', 'régulier'],
+      ['"4"', 'très rapide'],
     ],
     arpson: [
       ['"square"', 'console de jeu'],
@@ -198,6 +285,8 @@ window.MORCEAU = {
       ['"supersaw"', 'plus large'],
       ['"pulse"', 'plus fin'],
       ['"sine"', 'des gouttes'],
+      ['"sawtooth,square"', 'plus épais'],
+      ['"supersaw,square"', 'énorme'],
     ],
     pince: [
       ['.06', 'notes très courtes'],
@@ -206,6 +295,8 @@ window.MORCEAU = {
       ['.03', 'de simples clics'],
       ['.14', 'plus pleines'],
       ['.08', 'courtes'],
+      ['.3', 'résonnent'],
+      ['.5', 'presque des nappes'],
     ],
     sample: [
       ['"voix"', 'une voix découpée'],
@@ -214,6 +305,10 @@ window.MORCEAU = {
       ['"choeur"', 'chœur de synthèse'],
       ['"radio"', 'radio déréglée'],
       ['"metal"', 'cloches métalliques'],
+      ['"sirene"', 'sirène'],
+      ['"cri"', 'cris'],
+      ['"stab"', 'accord rave'],
+      ['"gouttes"', 'gouttes d’eau'],
     ],
     tranches: [
       ['"<[0 ~ 3 [1 1] ~ 6 2 ~] [4 ~ [7 7] ~ 5 ~ 0 3]>"', 'découpe à trous'],
@@ -222,6 +317,10 @@ window.MORCEAU = {
       ['"[0 0 0 ~] ~ [4 4*2] ~"', 'bégaie'],
       ['"~ 0 ~ 5"', 'plus rare'],
       ['irand(8).seg(32).degradeBy(.5)', 'plus haché'],
+      ['"0 ~ ~ ~"', 'une fois par mesure'],
+      ['"~ ~ 0 ~ ~ 3 ~ ~"', 'répond'],
+      ['"[0 1]*4"', 'aller-retour'],
+      ['"<[0 ~ ~ ~] [~ ~ 4 ~]>"', 'très rare'],
     ],
     lecture: [
       ['1', 'vitesse normale'],
@@ -237,7 +336,7 @@ window.MORCEAU = {
   // tenue : chaque note dure jusqu'à la suivante ; seule : une note à la fois
   grilles: {
     drums: { pas: [16, 32], lignes: [['kick', 'bd', 'kick'], ['clap', 'cp', 'clap'], ['charley', 'hh', 'charley'], ['charley', 'oh', 'ouvert'], ['shaker', 'sh', 'shaker']] },
-    bassline: { pas: [8, 16], tenue: true, valeur: 'basse', degres: [7, 6, 5, 4, 3, 2, 0, -1, -2, -3, -4, -5] },
+    bassline: { pas: [8, 16], tenue: true, valeur: 'basse', degres: [7, 6, 5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5] },
     arp: { pas: [4, 6, 8, 12, 16], valeur: 'arpnotes', degres: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0] },
     chops: { pas: [8, 16], seule: true, valeur: 'tranches', degres: [7, 6, 5, 4, 3, 2, 1, 0], noms: (d) => `tranche ${d + 1}` },
     lead: { pas: [8, 16], tenue: true, valeur: 'leadnotes', degres: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0] },
@@ -271,7 +370,43 @@ window.MORCEAU = {
     jux: { nom: 'miroir stéréo', code: '.jux(rev)', aide: 'à l’endroit à gauche, à l’envers à droite' },
   },
 
-  sons: ['bd', 'cp', 'hh', 'oh', 'sh', 'voix', 'robot', 'modem', 'choeur', 'radio', 'metal'],
+  // nom dans le code -> fichiers ; .n(1) joue le deuxième
+  sons: {
+    bd: ['bd', 'bd_dur', 'bd_sec', 'bd_rond', 'bd_gabber'],
+    cp: ['cp', 'cp_caisse', 'cp_rim', 'cp_doigts'],
+    hh: ['hh', 'hh_sec', 'hh_ride'], oh: ['oh', 'oh_sec', 'oh_ride'],
+    sh: ['sh', 'sh_tamb', 'sh_clic'],
+    voix: ['voix'], robot: ['robot'], modem: ['modem'], choeur: ['choeur'], radio: ['radio'], metal: ['metal'],
+    sirene: ['sirene'], cri: ['cri'], stab: ['stab'], gouttes: ['gouttes'],
+  },
+
+  // les départs tout prêts : place des valeurs dans les listes ci-dessus ; plusieurs = une au hasard
+  styles: [
+    { id: 'hard', nom: 'hard techno', aide: 'sombre, saturé, qui fonce', gamme: 1, tempo: [148, 155], filtre: 1500, espace: 0.2, crasse: 1.1, sons: ['kick', 'clap', 'charley', 'bassline', 'chops'],
+      v: { kick: [0, 1, 6], kickson: 1, pompe: 1, clap: [0, 3, 8], clapson: [0, 1], charley: [6, 0], charleyson: 1, basse: [6, 8], voix: 6, grain: 1, acide: [0, 5], sample: [7, 1, 6], tranches: [4, 6, 3], arpnotes: [6, 2], arpson: 1, vitesse: 7, leadnotes: 6, leadson: [2, 6] },
+      outils: { bassline: [null, ['crush', 3]], chops: [['delay', 0], ['laser', 0]] } },
+    { id: 'acid', nom: 'acid', aide: 'la basse qui couine', gamme: [0, 1], tempo: [134, 142], filtre: 1100, espace: 0.2, crasse: 1.2, sons: ['kick', 'clap', 'charley', 'bassline'],
+      v: { kick: 0, kickson: [0, 2], pompe: [4, 5], clap: [0, 1], clapson: [0, 3], charley: [6, 8, 2], charleyson: [0, 1], basse: [9, 10], voix: 6, grain: [1, 0], acide: [6, 7], arpnotes: [6, 2], arpson: 1, vitesse: 6, sample: [1, 9], tranches: 4, leadnotes: 7, leadson: 2 },
+      outils: { bassline: [null, ['octave', 2], ['delay', 0]] } },
+    { id: 'hypno', nom: 'hypnotique', aide: 'une boucle qui tourne sans fin', gamme: [0, 2], tempo: [130, 136], filtre: 1000, espace: 0.55, crasse: 0.3, sons: ['kick', 'charley', 'shaker', 'bassline', 'arp'],
+      v: { kick: 0, kickson: [0, 3], pompe: 0, clap: 2, clapson: 2, charley: [6, 7, 10], charleyson: [2, 1], shaker: [2, 6, 8], shakerson: [0, 2], basse: [4, 7], voix: [6, 7], grain: 2, acide: 4, arpnotes: [6, 1, 10], arpson: [2, 5], vitesse: [6, 7], pince: [2, 4], sample: [9, 3], tranches: 4, leadnotes: 9, leadson: 3 },
+      outils: { arp: [['iter', 0], ['module', 1], ['phaser', 1]] } },
+    { id: 'dub', nom: 'dub techno', aide: 'accords noyés dans l’écho', gamme: [0, 2], tempo: [122, 128], filtre: 1300, espace: 0.75, crasse: 0.1, sons: ['kick', 'charley', 'shaker', 'bassline', 'arp'],
+      v: { kick: 0, kickson: 3, pompe: 5, clap: 6, clapson: 2, charley: [6, 9], charleyson: 0, shaker: [2, 3], basse: [11, 3], voix: 7, grain: 4, acide: 3, arpnotes: 8, arpson: [3, 1], vitesse: 6, pince: [2, 6], sample: 8, tranches: [6, 7], leadnotes: 9, leadson: 3 },
+      outils: { arp: [['delay', 1], ['delay', 0]], chops: [['delay', 1]] } },
+    { id: 'rave', nom: 'rave', aide: 'accords et mélodie à pleins poumons', gamme: 0, tempo: [142, 148], filtre: 2400, espace: 0.35, crasse: 0.6, sons: ['kick', 'clap', 'charley', 'bassline', 'chops', 'lead'],
+      v: { kick: [0, 1], kickson: [0, 2], pompe: 0, clap: [0, 9], clapson: [0, 1], charley: [2, 8], charleyson: [0, 1], basse: [6, 5], voix: [0, 1], grain: 1, acide: 0, sample: [8, 0], tranches: [0, 8], arpnotes: [0, 7], arpson: 1, vitesse: 7, leadnotes: [2, 1, 7], leadson: 0 },
+      outils: { lead: [null, ['harmonie', 0]] } },
+    { id: 'planant', nom: 'mélodique', aide: 'doux et mélancolique', gamme: [2, 0], tempo: [124, 130], filtre: 1800, espace: 0.6, crasse: 0.05, sons: ['kick', 'charley', 'shaker', 'bassline', 'arp', 'lead'],
+      v: { kick: 0, kickson: 3, pompe: 0, clap: 0, clapson: 3, charley: [6, 9], charleyson: [0, 2], shaker: [3, 2], basse: [3, 1], voix: [6, 1], grain: 2, acide: 3, arpnotes: [0, 7, 1], arpson: [2, 5], vitesse: 7, pince: [2, 4], sample: [3, 9], tranches: [6, 7], leadnotes: [0, 3, 5], leadson: [3, 0] },
+      outils: { arp: [['delay', 0], ['echo', 1]], lead: [['delay', 0]] } },
+    { id: 'indus', nom: 'industriel', aide: 'machines et métal', gamme: 1, tempo: [136, 145], filtre: 1200, espace: 0.4, crasse: 1.8, sons: ['kick', 'clap', 'charley', 'shaker', 'bassline', 'chops'],
+      v: { kick: [2, 9, 10], kickson: [1, 0], pompe: 0, clap: [2, 6, 8], clapson: 1, charley: [7, 10], charleyson: [1, 2], shaker: [6, 1], shakerson: [1, 2], basse: [1, 8], voix: [6, 3], grain: 1, acide: 5, sample: [5, 2, 4], tranches: [3, 7, 5], lecture: [4, 0, 2], arpnotes: 3, arpson: 1, vitesse: 7, leadnotes: 6, leadson: 2 },
+      outils: { chops: [['crush', 1], ['coarse', 0]], bassline: [['fm', 0], null] } },
+    { id: 'gabber', nom: 'hardcore', aide: 'très vite, très fort', gamme: 1, tempo: [168, 176], filtre: 2600, espace: 0.25, crasse: 1.4, sons: ['kick', 'charley', 'chops', 'lead'],
+      v: { kick: [0, 1, 6], kickson: 4, pompe: 2, clap: [0, 3], clapson: 1, charley: 6, charleyson: 1, basse: 8, voix: 6, grain: 1, sample: [7, 8, 6], tranches: [3, 6, 0], leadnotes: [2, 7, 4], leadson: [0, 2], arpnotes: 2, arpson: 1, vitesse: 7 },
+      outils: { lead: [null, ['octave', 0]] } },
+  ],
 
   // ordre d'arrivée des pistes quand le morceau se construit tout seul
   construction: ['bassline', 'arp', 'drums', 'chops', 'lead'],

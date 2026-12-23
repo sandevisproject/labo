@@ -8,12 +8,12 @@
 <title>live</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=a5b1d0f5">
+<link rel="stylesheet" href="style.css?v=6efde3d4">
 </head>
 <body>
 <div id="logo" aria-hidden="true"><svg viewBox="639 251 1718 2542"><path d="M639.61,2762.25l744.94-1630-38.83-211.73c-18.78-18.2-204.03,92.62-245.06,94.82-30.75,1.65-50.83-59.92-58.39-86.42l262-119.3c-36.34-255.92-336.57-454.1-492.28-166.69-43.46,80.21-6.12,196.43-103.08,180.77-7.93-697.18,598.81-806.76,720.07-83.11,25.63,22.94,219.21-97.79,256.69-97.07,26.68.51,53.84,54.73,59.68,78.74,5.56,22.87-52.78,39.23-71.74,48.45-63.94,31.09-134.55,58.25-201.55,82.25l-2.88,18.96c106.3,403.81,166.98,830.73,279.28,1231.5,35.82,127.83,82.64,319.73,201.95,393.48,146.08,90.29,270.42,22.19,323.94-128.52,21.93-61.77-9.5-133.18,82.24-118.53,30.24,271.94-119.91,666.92-457.41,505.99-156.15-74.46-175.27-233.9-227.89-381.38l-186.83-802.96-512.52,1190.75h-332.33Z"/></svg></div>
 <main id="screen">
-  <p id="idle"><span id="idle-text">chargement des sons</span><span class="cursor"></span><span id="idle-sub" hidden>compose ton morceau techno,<br>pas besoin de s’y connaître</span></p>
+  <p id="idle"><span id="idle-text">chargement des sons</span><span class="cursor"></span><span id="idle-sub" hidden>compose ton morceau techno,<br>pas besoin de s’y connaître</span><button type="button" id="idle-new" hidden>commence un nouveau morceau</button></p>
   <div id="stage" hidden></div>
 </main>
 <p id="coach" role="status" hidden><span id="coach-text"></span><button type="button" id="coach-close" aria-label="masquer l’aide">passer</button></p>
@@ -26,10 +26,12 @@
   <div id="big">
     <button type="button" id="pplay">arrête</button>
     <button type="button" data-key="s" class="rec">enregistre</button>
-    <button type="button" data-key="d">drop<small>silence + retour</small></button>
+    <button type="button" data-key="d">drop<small>un silence</small></button>
     <button type="button" data-key="r">surprise<small>au hasard</small></button>
+    <button type="button" data-key="y">style<small>hard, acid…</small></button>
     <button type="button" data-key="z">annule</button>
-    <button type="button" id="pmix">tempo</button>
+    <button type="button" data-key="m">mix</button>
+    <button type="button" data-key="l">sauver</button>
   </div>
 </div>
 <footer id="keys" hidden>
@@ -39,14 +41,17 @@
   <button id="filter" type="button"><b>f</b> maintenue : filtre</button>
   <button type="button" data-key="d"><b>d</b> drop</button>
   <button type="button" data-key="r"><b>r</b> surprise</button>
+  <button type="button" data-key="y"><b>y</b> style</button>
+  <button type="button" data-key="m"><b>m</b> mix</button>
   <button type="button" data-key="z"><b>z</b> annule</button>
   <button type="button" data-key="s"><b>s</b> <span class="rec">enregistre</span></button>
+  <button type="button" data-key="l"><b>l</b> sauver, partager</button>
   <button type="button" data-key="b"><b>b</b> exemple</button>
   <button type="button" data-key="h"><b>h</b> masque</button>
   <label><b>volume</b> <input id="volume" type="range" min="0" max="1" step="any" value=".6"></label>
   <a id="source" href="https://github.com/sandevisproject/labo/tree/main/live-5c468c5eed" target="_blank" rel="noopener">code source</a>
 </footer>
-<dialog id="take" aria-labelledby="take-title">
+<dialog id="take" class="sheet" aria-labelledby="take-title">
   <h2 id="take-title">ton enregistrement</h2>
   <p id="take-info"></p>
   <audio id="take-audio"></audio>
@@ -57,9 +62,20 @@
   <button type="button" id="take-close">retour à ma prod</button>
   <p>Le code se colle sur strudel.cc pour rejouer ou modifier ton morceau. Tout reste sur ton appareil : télécharge avant de refaire une prise, la nouvelle remplace l’ancienne.</p>
 </dialog>
+<dialog id="save" class="sheet" aria-labelledby="save-title">
+  <h2 id="save-title">ton morceau</h2>
+  <p id="save-info"></p>
+  <button type="button" id="save-copy" class="main">copie le lien du morceau</button>
+  <input id="save-link" readonly hidden aria-label="lien du morceau">
+  <button type="button" id="save-share" hidden>envoie le lien</button>
+  <div id="library"></div>
+  <button type="button" id="save-new">nouveau morceau</button>
+  <button type="button" id="save-close" class="quietly">retour à ma prod</button>
+  <p>Tout le morceau est écrit dans le lien : rien n’est envoyé ailleurs. Celui qui l’ouvre peut le modifier, le tien ne bouge pas.</p>
+</dialog>
 <div id="hint" role="tooltip" hidden></div>
 <script src="vendor/strudel/strudel-web-1.4.0.js"></script>
-<script src="morceau.js?v=a5b1d0f5"></script>
-<script src="app.js?v=a5b1d0f5"></script>
+<script src="morceau.js?v=6efde3d4"></script>
+<script src="app.js?v=6efde3d4"></script>
 </body>
 </html>

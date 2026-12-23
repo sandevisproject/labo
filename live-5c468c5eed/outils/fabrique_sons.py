@@ -135,3 +135,93 @@ def bells():
     return np.concatenate([np.sin(TAU * f * t + 5 * np.exp(-t * 18) * np.sin(TAU * f * r * t)) * np.exp(-t * 13)
                            for f, r in ((440, 3.5), (880, 1.41), (523.25, 2), (659.25, 3.5), (440, 1.41), (1318.5, 2), (392, 3.5), (880, 5.4))])
 save('metal', bells())
+
+# --- variantes de batterie ---------------------------------------------------
+def boom(d, low, sweep, fast, mid, slow, decay, drive, click):
+    t = T(d)
+    f = low + sweep * np.exp(-t * fast) + mid * np.exp(-t * slow)
+    tick = band(rng.normal(size=len(t)), 1800, 9000) * np.exp(-t * 400)
+    return np.tanh(drive * np.sin(TAU * np.cumsum(f) / SR) * np.exp(-t * decay) + click * tick)
+
+save('bd_dur', boom(.4, 50, 260, 60, 70, 16, 5.5, 7, 1.2), .72)        # hard techno : saturé
+save('bd_sec', boom(.26, 54, 180, 90, 40, 25, 13, 1.8, 1.4))      # court et claquant
+save('bd_rond', boom(.5, 45, 70, 40, 30, 12, 6, 1.1, .05))        # dub : tout en graves
+save('bd_gabber', boom(.46, 55, 420, 45, 110, 12, 3.2, 16, 1.5), .62)  # hardcore
+
+def snare():
+    t = T(.24)
+    tone = (np.sin(TAU * 186 * t) + .6 * np.sin(TAU * 331 * t)) * np.exp(-t * 26)
+    return np.tanh(1.6 * (tone + 1.1 * norm(band(rng.normal(size=len(t)), 1200, 9000)) * np.exp(-t * 19)))
+
+def rim():
+    t = T(.07)
+    return np.tanh(3 * (np.sin(TAU * 1720 * t) + .8 * np.sin(TAU * 480 * t)) * np.exp(-t * 95))
+
+def snap():
+    t = T(.16); n = norm(band(rng.normal(size=len(t)), 1700, 3600))
+    return n * (np.exp(-t * 55) * .8 + np.where(t >= .013, np.exp(-(t - .013) * 180), 0))
+
+save('cp_caisse', snare()); save('cp_rim', rim()); save('cp_doigts', snap())
+
+def noisehat(d, decay):
+    x = .75 * norm(band(rng.normal(size=int(d * SR)), 6500, 16000)) + .35 * norm(band(metal(d), 5000, 12000))
+    return x * np.exp(-T(d) * decay)
+
+def ride(d, decay):
+    t = T(d)
+    ring = sum(np.sin(TAU * f * t + p) for f, p in zip((3170, 4230, 5410, 6890, 8120, 9760), rng.uniform(0, 6, 6)))
+    return (norm(ring) + .3 * norm(band(rng.normal(size=len(t)), 5000, 13000)) * np.exp(-t * 60)) * np.exp(-t * decay)
+
+save('hh_sec', noisehat(.06, 85)); save('oh_sec', noisehat(.3, 13))
+save('hh_ride', ride(.16, 26)); save('oh_ride', ride(.5, 7))
+
+def tambourine():
+    t = T(.16); x = np.zeros(len(t))
+    for at in (0, .014, .031, .05):
+        x += np.where(t >= at, np.exp(-(t - at) * 70), 0) * norm(band(rng.normal(size=len(t)), 7000, 15000))
+    return x
+
+def tick():
+    t = T(.03)
+    return np.sin(TAU * 2637 * t) * np.exp(-t * 210)
+
+save('sh_tamb', tambourine()); save('sh_clic', tick(), 0.7)
+
+# --- autres samples à découper, mêmes règles : 8 tranches, notes la do ré mi sol ---
+edge = lambda d=SLICE: np.minimum(T(d) / .006, 1) * np.minimum((d - T(d)) / .02, 1)
+
+def siren():
+    out = []
+    for a, b in ((440, 659.25), (659.25, 440), (440, 880), (880, 440), (523.25, 659.25), (659.25, 523.25), (440, 440), (880, 659.25)):
+        k = np.clip(T(SLICE) / SLICE * 1.6, 0, 1)
+        ph = TAU * np.cumsum(a * (b / a) ** k) / SR
+        out.append(np.tanh(2.5 * (np.sin(ph) + .35 * np.sin(2 * ph))) * edge())
+    return np.concatenate(out)
+save('sirene', siren(), 0.7)
+
+def shout():
+    out = []
+    for f0, v1, v2 in ((330, 'e', 'i'), (294, 'o', 'o'), (330, 'a', 'a'), (440, 'e', 'i'), (262, 'u', 'o'), (330, 'a', 'e'), (220, 'o', 'a'), (440, 'i', 'a')):
+        t = T(SLICE)
+        x = norm(sing(f0, v1, v2, vib=.012)) + .25 * norm(band(rng.normal(size=len(t)), 900, 4500))
+        out.append(np.tanh(2.6 * x * np.exp(-t * 6)) * edge())
+    return np.concatenate(out)
+save('cri', shout())
+
+def stabs():
+    out = []
+    for k, ch in enumerate(((A, C, E), (A, C, E), (A, D, E), (C, E, G * 2), (A, C, E), (G, C, E), (D, A * 2, E), (A, C, E))):
+        t = T(SLICE)
+        x = sum(2 * ((f * m * t + p) % 1) - 1 for f in ch for m, p in ((1, 0), (1.006, .3), (.5, .6)))
+        out.append(norm(band(x, 90, (2600, 1200, 3800, 1800, 5200, 1400, 3000, 800)[k])) * np.exp(-t * (9, 16, 9, 12, 7, 16, 9, 20)[k]) * edge())
+    return np.concatenate(out)
+save('stab', stabs())
+
+def drops():
+    out = []
+    for f in (880, 1318.5, 1046.5, 1760, 784, 1174.7, 880, 659.25):
+        t = T(SLICE)
+        ph = TAU * np.cumsum(f * (1 + .5 * np.exp(-t * 90))) / SR
+        out.append((np.sin(ph) + .3 * np.sin(2.01 * ph) * np.exp(-t * 40)) * np.exp(-t * 22) * edge())
+    return np.concatenate(out)
+save('gouttes', drops(), 0.75)

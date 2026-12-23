@@ -15,7 +15,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let ready = false, playing = false, everPlayed = false;
 
   // ================================================================ état du jeu
-  let state = {
+  const blank = () => ({
     v: Object.fromEntries(Object.keys(M.valeurs).map((k) => [k, 0])),
     g: {},                    // grilles dessinées à la main : valeur -> { bars, steps, cells }
     mods: {},                 // outils ajoutés : piste -> [{ id, v }]
@@ -27,7 +27,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     // au départ, une partie sans nom : c'est à toi de la créer
     parts: [{ kind: '', bars: 8, move: '', cut: false, body: null }],
     cur: 0,
-  };
+    cle: 0, gamme: 0,         // tonalité : note de base et gamme
+  });
+  let state = blank();
   let hidden = new Set();     // pistes pas encore arrivées pendant "build"
   const history = [];
   const copy = (s) => structuredClone(s);
@@ -42,7 +44,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let evaluating = null;      // version du code en cours de lecture
 
   window.sliderWithID = (id) => {
-    const sl = sliders[evaluating.sliderAt.get(+id.slice('slider_'.length))];
+    const sl = sliders[evaluating.sliderAt.get(+id.slice('slider_'.length))] ?? { value: 1, recent: [] };
     note(sl);
     return S.ref(() => sl.value);
   };
@@ -93,9 +95,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (!tok) return;
     tok.input.value = toKnob(conf, v);
     tok.input.setAttribute('aria-valuetext', format(name, v));
-    if (tok.text !== format(name, v)) {
+    const part = tok.parts[0];
+    if (part && tok.text !== format(name, v)) {
       tok.text = format(name, v);
-      const part = tok.parts[0];
       part.full = tok.text;
       if (!typing?.parts.includes(part)) part.node.data = tok.text;
     }
@@ -148,8 +150,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let fixed = 0;
   function split(line) {
     if (!cache.has(line)) {
-      cache.set(line, line.split(/(\{[~@+]?\w+\}|"[^"]*")/).filter(Boolean).map((s) => {
-        const m = s.match(/^\{([~@+]?)(\w+)\}$/);
+      cache.set(line, line.split(/(\{[~@+=]?\w+\}|"[^"]*")/).filter(Boolean).map((s) => {
+        const m = s.match(/^\{([~@+=]?)(\w+)\}$/);
         if (m) return { id: m[1] + m[2], kind: m[1], name: m[2] };
         if (s[0] === '"') return { id: 'fixe' + fixed++, kind: '"', text: s };
         return { text: s };
@@ -162,9 +164,14 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (p.kind === '@') return (mute[p.name] ? '_' : '') + p.name;
     if (p.kind === '"') return p.text;
     if (p.kind === '+') return state.mods[p.name].map(modText).join('');
+    if (p.kind === '=') return keyText(p.name);
     return valueText(p.name);
   }
 
+  const keyText = (name) => {
+    const base = M.bases[state.cle];
+    return name === 'hauteur' ? String(base.hauteur) : `"${base[name]}:${M.gammes[state.gamme].code}"`;
+  };
   const valueText = (id) => (state.g[id] ? gridText(id, state.g[id]) : M.valeurs[id][state.v[id]][0]);
   const modText = ({ id, v }) => M.outils[id].code.replace('#', M.outils[id].v?.[v] ?? '');
 
@@ -427,8 +434,10 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
 
   // ---------------------------------------------------------------- à l'écran
-  let panel = null;           // null, 'ajout' ou 'partie'
-  function openPart(which) { panel = panel === which ? null : which; drawSong(); if (phone) sizeCards(); }
+  let panel = null;           // null, 'ajout', 'partie', 'style' ou 'mix'
+  let sliding = false;        // un curseur du panneau est tenu : on ne le redessine pas
+  for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { sliding = false; });
+  function openPart(which) { if (phone && open) closeTrack(); panel = panel === which ? null : which; drawSong(); if (phone) sizeCards(); }
   function closePart() { panel = null; drawSong(); if (phone) sizeCards(); }
   let count = '';
   function drawCount() {
@@ -465,6 +474,11 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     if (panel === 'ajout') {
       $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: fresh() ? 'tu commences par quoi ?' : 'ajoute la suite' }), tap('fermer', closePart)),
         el('div', { className: 'kinds' }, ...M.parties.map((k) => tap([el('b', { textContent: k.nom }), el('span', { textContent: k.aide })], () => addPart(k.id)))));
+    } else if (panel === 'style') {
+      $('part').replaceChildren(el('div', { className: 'head' }, el('b', { textContent: 'choisis un style' }), tap('fermer', closePart)),
+        el('div', { className: 'kinds' }, ...M.styles.map((st) => chip([el('b', { textContent: st.nom }), el('span', { textContent: st.aide })], () => applyStyle(st.id), lastStyle === st.id, 'style-' + st.id))));
+    } else if (panel === 'mix') {
+      if (!sliding) $('part').replaceChildren(...mixParts(chip));
     } else if (panel === 'partie') {
       const p = part(), row = (label, ...kids) => el('div', { className: 'row' }, el('b', { textContent: label }), ...kids);
       const pick1 = (key, opts) => opts.map(([v, label]) => chip(label, () => setPart({ [key]: v }), p[key] === v, key + v));
@@ -481,6 +495,35 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     coach();
   }
 
+  // un curseur avec son nom, utilisable partout
+  function knob(name, label, low = '', high = '') {
+    const c = M.curseurs[name], input = el('input', { type: 'range', min: 0, max: 1, step: 'any' });
+    input.value = toKnob(c, sliders[name].value);
+    input.setAttribute('aria-label', label);
+    input.addEventListener('pointerdown', () => { sliding = true; });
+    input.addEventListener('input', () => {
+      if (performance.now() - lastMove > 500) remember();
+      lastMove = performance.now();
+      setSlider(name, fromKnob(c, +input.value));
+    });
+    return el('div', { className: 'knob' }, el('b', { textContent: label }), el('span', { textContent: low }), input, el('span', { textContent: high }));
+  }
+  function mixParts(chip) {
+    const row = (label, ...kids) => el('div', { className: 'row' }, el('b', { textContent: label }), ...kids);
+    const set = (key, i) => change(() => { state[key] = i; });
+    const here = M.ajouts.filter((a) => state.parts.some((_, i) => { const b = bodyOf(i); return a.element ? !b.out.drums && !b.off[a.id] : !b.out[a.id]; }));
+    return [
+      el('div', { className: 'head' }, el('b', { textContent: 'mix' }), tap('fermer', closePart)),
+      el('h3', { textContent: 'volume de chaque son' }),
+      ...(here.length ? here.map((a) => knob('v_' + a.id, a.nom)) : [el('span', { textContent: 'ajoute d’abord un son' })]),
+      el('h3', { textContent: 'tout le morceau' }),
+      knob('tempo', 'tempo', 'lent', 'rapide'), knob('espace', 'réverbération', 'sec', 'loin'), knob('crasse', 'saturation', 'propre', 'sale'),
+      row('humeur', ...M.gammes.map((g, i) => chip(g.nom, () => { set('gamme', i); drawSong(); }, state.gamme === i, 'gamme' + i))),
+      row('note de base', ...M.bases.map((b, i) => chip(b.nom, () => { set('cle', i); drawSong(); }, state.cle === i, 'cle' + i))),
+      ...(phone ? [el('a', { href: $('source').href, target: '_blank', rel: 'noopener', textContent: 'code source' })] : []),
+    ];
+  }
+
   // ================================================================ gestes
   function change(fn) {
     if (!ready || !everPlayed) return;
@@ -488,7 +531,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     fn();
     commit();
   }
-  const nextValue = (id) => change(() => { done('change'); delete state.off[id]; delete state.g[id]; state.v[id] = (state.v[id] + 1) % M.valeurs[id].length; });
+  const nextValue = (id, by = 1) => change(() => { done('change'); delete state.off[id]; delete state.g[id]; state.v[id] = (state.v[id] + by + M.valeurs[id].length) % M.valeurs[id].length; });
   function toggleTrack(name) {
     if (hidden.has(name)) return;
     if (state.out[name]) return change(() => { delete state.out[name]; delete state.mute[name]; });
@@ -528,6 +571,39 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
         state.mods[piste] = [...mods, { id, v: Math.floor(Math.random() * (M.outils[id].v?.length ?? 1)) }];
       }
     });
+  }
+  // un style : sons, notes et réglages d'un coup ; deux fois le même style ne donne pas la même chose
+  let lastStyle = null;
+  function applyStyle(id) {
+    const st = M.styles.find((x) => x.id === id), one = (x) => (Array.isArray(x) ? pick(x) : x);
+    lastStyle = id;
+    endBuild();
+    change(() => {
+      if (fresh()) part().kind = 'trame';
+      const v = Object.fromEntries(Object.entries(st.v).map(([k, x]) => [k, one(x)])), mods = {};
+      for (const [piste, list] of Object.entries(st.outils)) { const m = pick(list); if (m) mods[piste] = [{ id: m[0], v: m[1] }]; }
+      const alone = state.parts.length === 1;
+      state.parts.forEach((_, i) => { // les notes dessinées à la main restent
+        const b = bodyOf(i);
+        Object.assign(b.v, v);
+        const old = i === state.cur ? state : state.parts[i].body;
+        old.mods = copy(mods);
+      });
+      if (alone) {
+        const on = (a) => st.sons.includes(a.id);
+        state.off = Object.fromEntries(M.ajouts.filter((a) => a.element && !on(a)).map((a) => [a.id, true]));
+        state.out = Object.fromEntries(PISTES.filter((p) => (p === 'drums' ? !M.ajouts.some((a) => a.element && on(a)) : !st.sons.includes(p))).map((p) => [p, true]));
+        state.mute = {};
+      }
+      state.gamme = one(st.gamme);
+      state.cle = Math.floor(Math.random() * M.bases.length);
+      stopMove();
+      const [a, b] = st.tempo;
+      setSlider('tempo', a + Math.random() * (b - a));
+      for (const k of ['filtre', 'espace', 'crasse']) setSlider(k, st[k]);
+    });
+    drawSong();
+    say(`style ${st.nom}. Touche encore pour une autre version, « annule » pour revenir`);
   }
   function undo() {
     if (!ready || !history.length) return;
@@ -652,16 +728,16 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
     }, { type: 'synth' });
   }
   async function loadSounds() {
-    await S.samples(Object.fromEntries(M.sons.map((n) => [n, `${n}.wav`])), 'sons/');
+    await S.samples(Object.fromEntries(Object.entries(M.sons).map(([n, files]) => [n, files.map((f) => `${f}.wav`)])), 'sons/');
     let done = 0;
     const failed = [];
-    const total = M.sons.length;
-    const progress = () => { $('idle-text').textContent = `chargement des sons [${'#'.repeat(done)}${'.'.repeat(total - done)}] `; };
+    const all = Object.entries(M.sons).flatMap(([name, files]) => files.map((f) => [name, f])), total = all.length;
+    const progress = () => { $('idle-text').textContent = `chargement des sons [${'#'.repeat(Math.round((done / total) * 10)).padEnd(10, '.')}] `; };
     progress();
-    await Promise.all(M.sons.map(async (name) => {
-      const load = S.loadBuffer(`sons/${name}.wav`, ctx, name);
+    await Promise.all(all.map(async ([name, file]) => {
+      const load = S.loadBuffer(`sons/${file}.wav`, ctx, name);
       try { if (!(await Promise.race([load, wait(12000)]))) throw new Error('lent'); }
-      catch { failed.push(name); replaceSound(name); }
+      catch { failed.push(file); replaceSound(name); }
       done++;
       progress();
     }));
@@ -704,7 +780,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
           if (p.kind === '+') { line.classList.add('mods'); line.hidden = true; }
           if (p.kind === '' || p.kind === '@') makeClickable(el, p);
           line.append(el);
-          if (id0(p) in state.off) optional[id0(p)] = line;
+          if (p.kind === '=') { el.className = 'value'; el.addEventListener('click', () => { if (panel !== 'mix') openPart('mix'); }); }
+          if (M.ajouts.some((a) => a.element && a.id === p.id)) optional[p.id] = line;
         }
         div.append(line);
       }
@@ -725,7 +802,6 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   let used = {};
   const optional = {};        // lignes de batterie qui vont et viennent
-  const id0 = (p) => p.id ?? '';
   const fixedParts = [];
   function plainPart(text) {
     const node = document.createTextNode(text);
@@ -885,8 +961,9 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   let open = null, bar = 0;   // piste ouverte, mesure affichée
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   const toolsOf = (piste) => Object.keys(M.outils).filter((id) => !M.outils[id].pistes || M.outils[id].pistes.includes(piste));
+  const NOTES = ['do', 'do♯', 'ré', 'mi♭', 'mi', 'fa', 'fa♯', 'sol', 'la♭', 'la', 'si♭', 'si'];
   const rowsOf = (piste) => {
-    const conf = M.grilles[piste], names = ['la', 'si', 'do', 'ré', 'mi', 'fa', 'sol'];
+    const conf = M.grilles[piste], names = M.gammes[state.gamme].pas.map((n) => NOTES[(M.bases[state.cle].demi + n) % 12]);
     if (conf.lignes) return conf.lignes.map(([tok, val, nom]) => ({ tok, val, nom }));
     const rows = conf.degres.map((d) => ({ tok: conf.valeur, val: d, nom: conf.noms?.(d) ?? names[((d % 7) + 7) % 7] }));
     return conf.tenue ? [...rows, { tok: conf.valeur, val: '~', nom: 'silence' }] : rows;
@@ -1229,6 +1306,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   const rows = {};            // son -> { row, card }
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const tap = (label, act, className = '') => { const b = el('button', { type: 'button', className }, ...[label].flat()); b.addEventListener('click', act); return b; };
+  const NEEDS = { pompe: 'kick', kickson: 'kick', clapson: 'clap', charleyson: 'charley', shakerson: 'shaker' };
   const trackFor = (a) => (a.element ? 'drums' : a.id);
 
   function buildPad() {
@@ -1277,7 +1355,8 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   function openTrack(piste) {
     open = piste; bar = 0; tab = 'sons'; allTools = false;
     if (panel) closePart();
-    if (piste !== 'mix') { setPage(piste); stay(); }
+    setPage(piste);
+    stay();
     $('home').hidden = true;
     $('track').hidden = false;
     done('open');
@@ -1295,7 +1374,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   function drawTrack() {
     if (!phone || !open || painting) return;
     const piste = open;
-    if (piste !== 'mix' && (state.out[piste] || hidden.has(piste))) return closeTrack();
+    if (state.out[piste] || hidden.has(piste)) return closeTrack();
     const head = el('div', { className: 'head' }, tap('‹ retour', closeTrack), el('b', { textContent: M.noms[piste] }));
     if (piste === 'mix') {
       $('track').classList.remove('notes');
@@ -1326,12 +1405,13 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       })), ...(allTools ? [] : [tap(`voir les ${ids.length} effets`, () => { allTools = true; drawTrack(); }, 'all')])];
     } else {
       const ids = M.blocs.find((b) => b.piste === piste).lignes.flatMap(split).filter((p) => p.kind === '').map((p) => p.name)
-        .filter((id) => !state.off[id] && !(id === 'pompe' && state.off.kick));
+        .filter((id) => !state.off[id] && !(NEEDS[id] && state.off[NEEDS[id]]));
       body = [el('div', { className: 'values' }, ...ids.map((id) => {
-        const opts = M.valeurs[id], off = state.off[id];
-        return tap([el('b', { textContent: M.noms[id] }), el('span', { textContent: off ? 'absent, touche pour ajouter' : state.g[id] ? 'dessiné par toi' : opts[state.v[id]][1] }), el('i', { textContent: off ? '+' : `${state.v[id] + 1}/${opts.length}` })],
-          () => { if (off) toggleSound(M.ajouts.find((a) => a.id === id)); else nextValue(id); });
-      }))];
+        const opts = M.valeurs[id];
+        const back = tap('‹', () => nextValue(id, -1));
+        back.setAttribute('aria-label', 'revient au précédent');
+        return el('div', { className: 'pair' }, tap([el('b', { textContent: M.noms[id] }), el('span', { textContent: state.g[id] ? 'dessiné par toi' : opts[state.v[id]][1] }), el('i', { textContent: `${state.v[id] + 1}/${opts.length}` })], () => nextValue(id)), back);
+      }), ...M.ajouts.filter((a) => trackFor(a) === piste && isOn(a)).map((a) => knob('v_' + a.id, piste === 'drums' ? 'vol. ' + a.nom : 'volume')))];
     }
     const old = $('track').querySelector('.body'), top = old?.dataset.tab === tab ? old.scrollTop : 0;
     const box = el('div', { className: 'body editor' }, ...body);
@@ -1357,7 +1437,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   // une phrase à la fois ; chaque geste réussi amène la suivante
   const steps = [
     { ok: () => !fresh(), text: () => (panel === 'ajout' ? 'choisis : une intro, une trame… tu pourras tout changer après' : 'bienvenue ! commence par créer ta première partie'), aim: () => [] },
-    { ok: () => M.ajouts.some(isOn), text: () => 'ta partie est vide : touche un son pour commencer', aim: () => ['kick'] },
+    { ok: () => M.ajouts.some(isOn), text: () => phone ? 'touche un son, ou « style » pour un départ tout prêt' : 'ta partie est vide : ajoute un son, ou choisis un « style » tout prêt', aim: () => ['kick'] },
     { ok: () => M.ajouts.filter(isOn).length > 1, text: () => 'ça joue ! ajoute un autre son', aim: () => ['bassline', 'charley'] },
     { ok: () => used.filter, text: () => (phone && open && tab === 'notes' ? 'touche les cases pour poser des notes, puis « retour »' : phone ? 'glisse la barre bleue du bas : le son s’ouvre' : 'glisse la barre bleue « filtre » : le son s’ouvre'), aim: () => ['filter'] },
     { ok: () => used.change, text: () => (!phone ? 'clique sur un mot du code pour le changer, ou sur les petits carrés pour dessiner tes notes' : open ? 'touche une ligne : elle change' : 'touche « modifier » à côté d’un son'), aim: () => (phone && !open ? ['more'] : []) },
@@ -1400,7 +1480,6 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
   }
   $('coach-close').addEventListener('click', () => { coachOff = true; coach(); if (phone) sizeCards(); });
   $('pplay').addEventListener('click', () => toggle());
-  $('pmix').addEventListener('click', () => (open === 'mix' ? closeTrack() : openTrack('mix')));
 
   // appel, écran verrouillé… : le son reprend au prochain contact
   addEventListener('pointerdown', () => { if (playing && ctx.state !== 'running') ctx.resume(); });
@@ -1620,7 +1699,7 @@ Copyright (C) 2026. Licence GNU AGPL-3.0-or-later, voir le fichier LICENSE.
       if (p.cut) body += `.mask("<1!${n - 1} 0>")`; // silence sur la dernière mesure
       blocks.push(`// ${title}, ${n} mesure${n > 1 ? 's' : ''}\nconst ${name} = ${body}`);
     });
-    const sounds = M.sons.map((n) => `${n}: '${n}.wav'`).join(', ');
+    const sounds = Object.entries(M.sons).map(([n, files]) => `${n}: [${files.map((f) => `'${f}.wav'`).join(', ')}]`).join(', ');
     return `// Mon morceau. Pour le rejouer : colle tout ce texte sur https://strudel.cc puis appuie sur « play ».
 
 // les sons
@@ -1650,10 +1729,216 @@ ${order.join('\n')}
   $('take-close').addEventListener('click', () => $('take').close());
   $('take').addEventListener('close', () => { audio.pause(); audio.currentTime = 0; });
 
+  // ================================================================ sauvegarde et partage
+  // un morceau = un petit texte de réglages. Il reste sur l'appareil, ou s'écrit dans le lien
+  // (après le #, que le navigateur n'envoie à aucun serveur).
+  const SHELF = 'live-morceau:';
+  let songId = null, savedText = '', shelfBroken = false;
+  const only = (o, ok) => Object.keys(o ?? {}).filter((k) => o[k] && ok(k));
+
+  function pack() {
+    return {
+      f: 1, sl: { ...state.sl }, cle: state.cle, gamme: state.gamme,
+      p: state.parts.map((p, i) => {
+        const b = bodyOf(i);
+        return {
+          k: p.kind, n: p.bars, m: p.move, c: p.cut ? 1 : 0,
+          v: Object.fromEntries(Object.entries(b.v).filter(([, x]) => x)),
+          g: Object.fromEntries(Object.entries(b.g).map(([id, g]) => [id, [g.steps, ...g.cells.map((row) => row.map((c) => c.join(',')).join('.'))]])),
+          o: Object.fromEntries(Object.entries(b.mods).filter(([, l]) => l.length).map(([piste, l]) => [piste, l.map((x) => [x.id, x.v])])),
+          t: PISTES.filter((x) => !b.out[x]), e: M.ajouts.filter((a) => a.element && !b.off[a.id]).map((a) => a.id), x: only(b.mute, (k) => PISTES.includes(k)),
+        };
+      }),
+    };
+  }
+  // un lien peut venir de n'importe qui, et son contenu devient du code :
+  // on ne garde que des choix connus du site, jamais de texte libre
+  function unpack(d) {
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const int = (x, lo, hi, or) => (Number.isInteger(x) && x >= lo && x <= hi ? x : or);
+    const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    const list = (x) => (Array.isArray(x) ? x : []);
+    if (obj(d).f !== 1 || !list(d.p).length) throw new Error('lien illisible');
+    const s = blank();
+    for (const [k, c] of Object.entries(M.curseurs)) if (typeof obj(d.sl)[k] === 'number' && has(d.sl, k)) s.sl[k] = +format(k, Math.min(c.max, Math.max(c.min, d.sl[k])));
+    s.cle = int(d.cle, 0, M.bases.length - 1, 0);
+    s.gamme = int(d.gamme, 0, M.gammes.length - 1, 0);
+    const cells = (id, text, steps) => {
+      const piste = trackOf(id), conf = M.grilles[piste], names = rowsOf(piste).filter((r) => r.tok === id).map((r) => r.val);
+      const row = String(text).split('.').slice(0, steps).map((c) => {
+        const vals = c.split(',').filter(Boolean).map((x) => (/^-?\d{1,2}$/.test(x) ? +x : x)).filter((x) => names.includes(x) || (!conf.lignes && Number.isInteger(x) && Math.abs(x) <= 14 && (!conf.seule || (x >= 0 && x < 8))));
+        return [...new Set(vals)].slice(0, conf.tenue || conf.seule ? 1 : 12);
+      });
+      while (row.length < steps) row.push([]);
+      return row;
+    };
+    s.parts = d.p.slice(0, 64).map((raw) => {
+      const p = obj(raw), b = blank(), body = { v: b.v, g: {}, mods: {}, out: {}, off: {}, mute: {} };
+      for (const id of Object.keys(M.valeurs)) if (has(obj(p.v), id)) body.v[id] = int(p.v[id], 0, M.valeurs[id].length - 1, 0);
+      for (const [id, g] of Object.entries(obj(p.g))) {
+        if (!has(M.valeurs, id) || !trackOf(id) || !Array.isArray(g)) continue;
+        const steps = [4, 6, 8, 12, 16, 24, 32].includes(g[0]) ? g[0] : 16, rows = g.slice(1, 5).map((r) => cells(id, r, steps));
+        if (rows.length) body.g[id] = { bars: rows.length, steps, cells: rows };
+      }
+      for (const piste of PISTES) {
+        const seen = new Set();
+        const mods = list(obj(p.o)[piste]).filter((m) => Array.isArray(m) && typeof m[0] === 'string' && has(M.outils, m[0]) && toolsOf(piste).includes(m[0]) && !seen.has(m[0]) && seen.add(m[0]))
+          .map(([id, v]) => ({ id, v: int(v, 0, (M.outils[id].v?.length ?? 1) - 1, 0) }));
+        if (mods.length) body.mods[piste] = mods;
+        if (!list(p.t).includes(piste)) body.out[piste] = true;
+        if (list(p.x).includes(piste)) body.mute[piste] = true;
+      }
+      for (const a of M.ajouts) if (a.element && !list(p.e).includes(a.id)) body.off[a.id] = true;
+      if (M.ajouts.every((a) => !a.element || body.off[a.id])) body.out.drums = true;
+      return { kind: M.parties.some((k) => k.id === p.k) ? p.k : 'trame', bars: int(p.n, 1, 32, 8), move: ['ouvre', 'ferme'].includes(p.m) ? p.m : '', cut: p.c === 1, body };
+    });
+    Object.assign(s, s.parts[0].body);
+    s.parts[0].body = null;
+    return s;
+  }
+
+  // texte <-> lien court
+  const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  async function linkOf(song) {
+    let bytes = new TextEncoder().encode(JSON.stringify(song)), sort = '0';
+    try { bytes = await through(bytes, new CompressionStream('deflate-raw')); sort = '1'; } catch { /* vieux navigateur : lien plus long */ }
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return `${location.href.split(/[?#]/)[0]}#m=${sort}${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  }
+  async function songIn(hash) {
+    const [, sort, data] = hash.match(/^#m=([01])([\w-]{1,60000})$/) ?? [];
+    if (!data) throw new Error('lien illisible');
+    let bytes = Uint8Array.from(atob(data.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    if (sort === '1') { // on s'arrête si le contenu gonfle anormalement
+      const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), out = [];
+      let n = 0;
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) break;
+        if ((n += value.length) > 1e6) { reader.cancel(); throw new Error('lien trop gros'); }
+        out.push(value);
+      }
+      bytes = new Uint8Array(await new Blob(out).arrayBuffer());
+    }
+    return unpack(JSON.parse(new TextDecoder().decode(bytes)));
+  }
+
+  // les morceaux gardés sur cet appareil
+  function shelf() {
+    const all = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key.startsWith(SHELF)) continue;
+        try { const { at, song } = JSON.parse(localStorage.getItem(key)); all.push({ id: key.slice(SHELF.length), at: +at || 0, state: unpack(song) }); } catch { /* abîmé : ignoré */ }
+      }
+    } catch { shelfBroken = true; }
+    return all.sort((a, b) => b.at - a.at);
+  }
+  const empty = () => fresh() || state.parts.every((_, i) => !weight(bodyOf(i)));
+  function autosave() {
+    if (!everPlayed || empty()) return;
+    const song = pack(), text = JSON.stringify(song);
+    if (text === savedText) return;
+    songId ??= Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { localStorage.setItem(SHELF + songId, JSON.stringify({ at: Date.now(), song })); } catch {
+      if (!shelfBroken) say('cet appareil ne veut pas garder ton morceau : copie son lien');
+      shelfBroken = true;
+      return;
+    }
+    savedText = text;
+    // un morceau reçu et modifié devient le tien : l'adresse ne doit plus ramener l'original
+    if (location.hash) window.history.replaceState(null, '', location.pathname + location.search);
+  }
+  setInterval(autosave, 1500);
+  addEventListener('pagehide', autosave);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#m=')) location.reload(); });
+
+  // met un morceau en place, à l'arrêt
+  function setSong(next, id) {
+    if (open) { if (phone) closeTrack(); else openEditor(open); }
+    if (rec) endRecord();
+    if (playing) stop();
+    clearInterval(glide); glide = null; held = null;
+    state = next ?? blank();
+    songId = id;
+    history.length = 0;
+    panel = null; lastStyle = null;
+    if (!next) { step = 0; if (!used.rec) coachOff = false; }
+    chaining = state.parts.length > 1;
+    savedText = next ? JSON.stringify(pack()) : '';
+    for (const k of Object.keys(state.sl)) { sliders[k].value = state.sl[k]; if (ready) setSlider(k, state.sl[k]); }
+    if (!ready) return;
+    commit();
+    drawPad();
+    drawSong();
+  }
+  const songName = (s) => {
+    const names = s.parts.map((p) => M.parties.find((k) => k.id === p.kind)?.nom);
+    return names.length > 5 ? `${names.slice(0, 4).join(', ')}… ${names.length} parties` : names.join(', ');
+  };
+  const when = (at) => new Date(at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  let link = '';
+  async function openSave() {
+    if (!ready || !everPlayed) return;
+    autosave();
+    link = '';
+    $('save-copy').textContent = 'copie le lien du morceau';
+    $('save-link').hidden = true;
+    const none = empty();
+    $('save-copy').hidden = none;
+    $('save-share').hidden = none || !(TOUCH && navigator.share);
+    $('save-info').textContent = none ? 'il est encore vide : ajoute un son et il se gardera tout seul'
+      : shelfBroken ? 'cet appareil ne garde pas les morceaux : copie le lien pour ne pas le perdre'
+        : 'il se garde tout seul sur cet appareil, à chaque changement. Pour l’ouvrir ailleurs, copie son lien';
+    drawShelf();
+    $('save').showModal();
+    if (!none) link = await linkOf(pack());
+  }
+  function drawShelf() {
+    const all = shelf();
+    $('library').replaceChildren(...(all.length ? [el('b', { textContent: 'mes morceaux' })] : []), ...all.map((s) => {
+      const main = tap([songName(s.state), el('span', { textContent: `${when(s.at)} · ${s.state.sl.tempo} bpm` + (s.id === songId ? ' · ouvert' : '') })], () => {
+        $('save').close();
+        if (s.id === songId) return;
+        autosave();
+        setSong(s.state, s.id);
+        play();
+      });
+      if (s.id === songId) main.setAttribute('aria-current', 'true');
+      let sure = false;
+      const del = tap('supprime', () => {
+        if (!sure) { sure = true; del.textContent = 'sûr ?'; setTimeout(() => { sure = false; del.textContent = 'supprime'; }, 3000); return; }
+        localStorage.removeItem(SHELF + s.id);
+        drawShelf();
+      });
+      return el('div', {}, main, del);
+    }));
+  }
+  $('save-copy').addEventListener('click', async () => {
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link); $('save-copy').textContent = 'lien copié !'; } catch {
+      $('save-copy').textContent = 'copie ce lien à la main';
+      Object.assign($('save-link'), { value: link, hidden: false });
+      $('save-link').select();
+    }
+  });
+  $('save-share').addEventListener('click', () => link && navigator.share({ title: 'mon morceau', url: link }).catch(() => {}));
+  $('save-close').addEventListener('click', () => $('save').close());
+  function newSong() {
+    autosave();
+    if (location.hash) window.history.replaceState(null, '', location.pathname + location.search);
+    setSong(null, null);
+  }
+  $('save-new').addEventListener('click', () => { $('save').close(); newSong(); play(); });
+  $('idle-new').addEventListener('click', newSong); // le clic continue et lance la lecture
+
   // ================================================================ clavier et boutons
-  const actions = { t: toggleChain, s: record, d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
+  const actions = { y: () => openPart('style'), m: () => openPart('mix'), l: openSave, t: toggleChain, s: record, d: drop, r: shuffle, z: undo, b: build, e: nextEditor, h: () => { $('keys').hidden = !$('keys').hidden; } };
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || $('take').open) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); return; }
     if (e.repeat || !everPlayed) return;
     const digit = e.code.match(/^(?:Digit|Numpad)([1-8])$/); // marche aussi sur clavier français
@@ -1697,6 +1982,12 @@ ${order.join('\n')}
     buildMaster();
     buildScreen();
     buildPad();
+    // un lien reçu, sinon le dernier morceau gardé, sinon une page blanche
+    let hello = null, broken = false;
+    if (location.hash.startsWith('#m=')) {
+      try { setSong(await songIn(location.hash), null); hello = 'pour écouter le morceau reçu'; } catch (e) { console.warn(e); broken = true; }
+    }
+    if (!hello) { const last = shelf()[0]; if (last) { setSong(last.state, last.id); coachOff = true; hello = 'pour reprendre ton morceau'; } }
     for (const k of Object.keys(state.sl)) { fill(tokens['~' + k], '', []); }
     await commit();
     if (!timeline.length) throw new Error('code');
@@ -1707,6 +1998,11 @@ ${order.join('\n')}
     layout();
     ready = true;
     $('idle-text').textContent = TOUCH ? 'touche l’écran' : 'appuie sur espace';
+    if (hello) {
+      $('idle-sub').textContent = hello;
+      $('idle-new').hidden = false;
+    }
+    if (broken) $('idle-sub').textContent = `ce lien est abîmé ou incomplet. ${hello ? 'Touche ' + hello : ''}`;
     $('idle-sub').hidden = false;
     document.body.classList.add('waiting');
   }
@@ -1718,7 +2014,7 @@ ${order.join('\n')}
   // repères pour les vérifications automatiques
   window.__live = {
     get ctx() { return ctx; }, get gate() { return gate; }, get events() { return events; }, get pos() { return position(); },
-    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, get seg() { return seg; }, get chaining() { return chaining; }, get dbg() { return { jump, dropBar, playing, later: later.map((l) => l.at) }; }, goTo, addPart, songCode, versionOf, sliders,
+    get state() { return state; }, get timeline() { return timeline; }, openEditor, gridOf, gridText, get page() { return page; }, openTrack, closeTrack, toggleSound, isOn, get code() { return timeline.at(-1).ver.code; }, get repl() { return repl; }, get hidden() { return hidden; }, commit, setSlider, get seg() { return seg; }, get chaining() { return chaining; }, get dbg() { return { jump, dropBar, playing, later: later.map((l) => l.at) }; }, goTo, addPart, applyStyle, pack, unpack, setSong, play, stop, linkOf, songIn, shelf, songCode, versionOf, sliders,
     // relit un texte de code avec le moteur du site, sans le jouer
     async read(code) {
       const ver = { code, tracks: {}, sliderAt: new Map([...code.matchAll(/(\w+)(?: = slider)?\((?=[\d.]+(?:,|\/))/g)].map((m) => [m.index + m[0].length, m[1] === 'setcpm' ? 'tempo' : m[1]])) };

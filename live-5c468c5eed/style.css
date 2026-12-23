@@ -123,16 +123,16 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .kinds span { display: block; font-size: .85em; }
 
 /* ------------------------------------------------ enregistrement */
-#take { width: min(26em, calc(100vw - 24px)); padding: 1.2em; border: 2px solid #fff; background: var(--bg); color: #fff; font-size: 16px; }
-#take::backdrop { background: rgb(0 18 100 / .85); }
-#take h2 { margin: 0; font-size: 1.2em; }
-#take p { margin: .3em 0 1em; }
-#take p:last-child { margin: 1em 0 0; font-size: 13px; }
-#take button, #take a { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: .7em; font: inherit; text-align: center; text-decoration: none; color: #fff; background: none; border: 1px solid #fff; border-radius: 0; cursor: pointer; }
-#take :focus-visible { outline: 3px solid var(--sky); outline-offset: 0; }
-#take [hidden] { display: none; }
-#take #take-save { background: #fff; color: var(--bg); font-weight: 700; }
-#take #take-close { border-color: var(--sel); }
+.sheet { width: min(26em, calc(100vw - 24px)); padding: 1.2em; border: 2px solid #fff; background: var(--bg); color: #fff; font-size: 16px; }
+.sheet::backdrop { background: rgb(0 18 100 / .85); }
+.sheet h2 { margin: 0; font-size: 1.2em; }
+.sheet p { margin: .3em 0 1em; }
+.sheet p:last-child { margin: 1em 0 0; font-size: 13px; }
+.sheet button, .sheet a { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: .7em; font: inherit; text-align: center; text-decoration: none; color: #fff; background: none; border: 1px solid #fff; border-radius: 0; cursor: pointer; }
+.sheet :focus-visible { outline: 3px solid var(--sky); outline-offset: 0; }
+.sheet [hidden] { display: none; }
+.sheet .main, #take #take-save { background: #fff; color: var(--bg); font-weight: 700; }
+.sheet .quietly, #take #take-close { border-color: var(--sel); }
 
 /* ------------------------------------------------ téléphone */
 .phone { --size: 15px; --pad: 12px; height: 100dvh; min-height: 0; overflow: hidden; overscroll-behavior: none; }
@@ -170,9 +170,9 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 .phone input[type=range] { flex: 1; min-width: 0; width: auto; height: 40px; margin: 0; }
 .phone input[type=range]::-webkit-slider-thumb { width: 28px; height: 34px; margin-top: -15px; }
 .phone input[type=range]::-moz-range-thumb { width: 28px; height: 34px; }
-#big { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-#pad #big button { grid-column: span 2; min-height: 38px; }
-#pad #big [data-key=s], #pad #big [data-key=d], #pad #big [data-key=r] { min-height: 50px; padding: 0; order: -1; border-color: #fff; }
+#big { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+#pad #big button { min-height: 38px; padding: 0; font-size: clamp(10.5px, 3.5vw, 15px); }
+#pad #big [data-key=s], #pad #big [data-key=d], #pad #big [data-key=r], #pad #big [data-key=y] { min-height: 50px; padding: 0; order: -1; border-color: #fff; }
 #pad .rec.on, #keys .rec.on { background: #fff; color: var(--bg); }
 
 #track { display: flex; flex-direction: column; gap: 6px; height: min(400px, 56vh); }
@@ -218,10 +218,36 @@ input[type=range]:focus-visible { outline: 2px solid var(--sky); outline-offset:
 /* ------------------------------------------------ les boutons arrivent quand ils servent */
 #idle-sub { display: block; margin-top: 1em; font-size: .75em; }
 .start #home, .start #track, .start #filter-row, .start #big, .start #chips, .start #keys > [data-key], .start #filter, .quiet #filter-row, .quiet #pad [data-key=d], .quiet #pad [data-key=s] { display: none !important; }
-.quiet #pad #big [data-key=r] { grid-column: 1 / -1; }
-#pad #big small { display: block; font-size: 11px; line-height: 1.2; }
+.quiet #pad #big [data-key=r], .quiet #pad #big [data-key=y] { grid-column: span 2; }
+#pad #big small { display: block; font-size: clamp(8px, 2.7vw, 11px); line-height: 1.2; }
 #pad #big [data-key] { line-height: 1.2; }
 #pad #big .rec.aim, #keys .aim { animation: aim 1s steps(1) infinite; }
 #track .values button::after { content: none; }
 /* sur téléphone, un message prend la place de la phrase guide au lieu de pousser les boutons */
 .phone:has(#notice:not([hidden])) #coach { display: none; }
+
+/* ------------------------------------------------ mes morceaux */
+.sheet { max-height: calc(100dvh - 16px); overflow-y: auto; }
+#save-link { display: block; width: 100%; margin-top: 6px; padding: .6em; font: inherit; font-size: 13px; color: var(--bg); background: #fff; border: 0; border-radius: 0; }
+#library { max-height: 30dvh; overflow-y: auto; margin-top: 1em; }
+#library:empty { display: none; }
+#library div { display: flex; gap: 4px; }
+.sheet #library button { margin-top: 4px; padding: .5em .7em; font-size: 14px; border-color: var(--sel); }
+.sheet #library button:first-child { text-align: left; min-width: 0; }
+.sheet #library button:last-child { width: auto; flex: none; }
+.sheet #library button[aria-current=true] { border-color: #fff; }
+#library span { display: block; font-size: 12px; }
+#idle-new { display: block; margin: 2.2em 0 0; padding: .7em 1em; font: inherit; font-size: .7em; color: #fff; background: none; border: 1px solid #fff; border-radius: 0; cursor: pointer; }
+.phone #idle-new { margin: 2.2em auto 0; }
+
+/* ------------------------------------------------ mix */
+.knob { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.knob b { flex: 0 0 8.4em; font-weight: 400; }
+#keys .knob input, .knob input[type=range] { flex: 1; width: auto; min-width: 0; }
+.phone .knob input[type=range] { height: 34px; }
+.phone .knob input[type=range]::-webkit-slider-thumb { height: 28px; margin-top: -12px; }
+.phone .knob span { font-size: 12px; }
+#part h3 { margin: .5em 0 0; font-size: 1em; grid-column: 1 / -1; }
+.pair { display: flex; gap: 4px; }
+#pad .values .pair button:first-child { flex: 1; }
+#pad .values .pair button:last-child { display: block; flex: 0 0 42px; padding: 0; text-align: center; border-color: var(--sel); }
