@@ -5,21 +5,23 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
   const $ = s => document.querySelector(s), R = $('#reels'), temps = [...R.querySelectorAll('.temps')], suite = $('#avancer2'), compteur = $('#compteur'), ecoute = $('#ecouter');
   const TRAVAUX = 5, FIN = temps.length - 1, N = 960, ONDE = REELS.son.onde, toutes = ['basic', 'avance'].flatMap(k => REELS[k].videos.map((v, i) => ({ k, i, v })));
   const borne = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lis = x => { x = borne(x); return x * x * (3 - 2 * x); }, mel = (a, b, k) => a + (b - a) * k;
-  const LUMIERE = [.5, .15, .36, .62, 1.12, .26, .4, .38], VIF = [1, 0, .55, 1, 1, .8, 1, 1], FORCE = [1, .8, 1, 1, 1, .5, 1, 1], TETE = [1, .8, .86, .9, 1, 1, 1, .99], VOLUME = [1, .18, .45, .8, 1, .4, .55, .7];
+  const LUMIERE = [.5, .15, .36, .62, 1.12, .26, .4, .38], VIF = [1, 0, .55, 1, 1, .8, 1, 1], FORCE = [1, .8, 1, 1, 1, .5, 1, 1], TETE = [1, .8, .93, .95, 1, 1, 1, .99], VOLUME = [1, .18, .45, .8, 1, .4, .55, .7];
   const DUREE = [1.3, 3.4, 2.6, 1.5, 1.2, 1.9, 2.4], PAUSE = [2.3, 2.6, 1.9, 2.2, 2.3];
   let n = 0, p = 0, vie = 0, dedans = false, seul = false, attente = 0, trajet = null, tel = false, asp = 1.7, L = innerWidth, H = innerHeight, u0 = 0;
 
   /* les huit formes de la ligne : x et y à l'écran (−1 à 1), et la distance à la caméra */
-  const POSTS = () => tel ? [.085, .27, .455] : [.045, .167, .289, .411, .533], marches = s => POSTS().reduce((a, x, j) => a + lis((s - x + .015) / .05) * (.5 + j * .16), 0) / (tel ? 1.98 : 4.1);
+  // sur un écran très large, tout ce qui se lit reste dans une bande centrale (bande : 1 = tout l'écran) ; seule la ligne va d'un bord à l'autre
+  let bande = 1; const large = x => .5 + (x - .5) * bande;
+  const POSTS = () => (tel ? [.11, .39, .67] : [.13, .29, .45, .61, .77]).map(large), marches = s => POSTS().reduce((a, x, j) => a + lis((s - x + .015 * bande) / (.05 * bande)) * (.5 + j * .16), 0) / (tel ? 1.98 : 4.1);
   const pic = (s, t) => { const i = s * (ONDE.length - 1) * .5 + t; const a = Math.floor(i), k = i - a, h = j => ONDE[((j % ONDE.length) + ONDE.length) % ONDE.length] / 100; return mel(h(a), h(a + 1), lis(k)); };
   const FORMES = [
     (s, t) => [mel(-1.05, 1.05, s), -.2 + Math.pow(Math.sin(Math.PI * s), .7) * .36 * pic(s, son.paused ? t * 3 : son.currentTime * ONDE.length / 29.5) * Math.sin(s * (tel ? 95 : 190) - t * 6), mel(8, 4.6, s)],
     (s, t) => [mel(-1.05, 1.05, s), -.46 + .003 * Math.sin(s * 60 + t * 2), mel(9, 4.6, s)],
     (s, t) => [mel(-1.05, 1.05, s), -.6 + .3 * marches(s) + .004 * Math.sin(s * 40 - t * 2), mel(9, 4.4, s)],
-    (s, t) => [mel(-1.05, 1.05, s), -.62 + .3 * marches(s) + .62 * Math.pow(s, 2.6) + .012 * Math.sin(s * 34 - t * 2.4) * s, mel(9, 3.8, s)],
-    s => [mel(-1.05, .86, s), -.72 + .22 * s + 2.6 * Math.pow(s, 6), mel(10, 2.4, s * s)],
+    (s, t) => [mel(-1.05, 1.05, s), -.62 + .3 * marches(s) + (tel ? .42 : .55) * Math.pow(s, 2.6) + .012 * Math.sin(s * 34 - t * 2.4) * s, mel(9, 3.8, s)],
+    s => [mel(-1.05, .86 * bande, s), -.72 + .22 * s + 2.6 * Math.pow(s, 6), mel(10, 2.4, s * s)],
     (s, t) => [mel(-1.05, 1.05, s), -.9 + .02 * Math.sin(s * 9 - t), mel(7, 4.4, s)],
-    s => tel ? [-.86, mel(.44, -.5, s), 4.6] : [mel(-1.05, 1.05, s), -.56 + .27 * [.25, .5, .75].reduce((a, x) => a + lis((s - x + .022) / .044), 0), mel(7, 4.2, s)],
+    s => tel ? [-.86, mel(.44, -.5, s), 4.6] : [mel(-1.05, 1.05, s), -.56 + .27 * [.25, .5, .75].reduce((a, x) => a + lis((s - large(x) + .022 * bande) / (.044 * bande)), 0), mel(7, 4.2, s)],
     // elle traverse le sol et sort par la porte du fond, vers la salle suivante
     (s, t) => [mel(-1.05, tel ? .05 : .035, s) + (tel ? .8 : .72) * Math.sin(Math.PI * Math.pow(s, .9)), mel(tel ? -.5 : -.72, tel ? .06 : .04, 1 - Math.pow(1 - s, 1.7)) + .006 * Math.sin(s * 22 - t * 2), mel(3.6, 13, s * s)]
   ];
@@ -63,7 +65,9 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
   /* la page : phrases, compteur, travaux */
   temps.forEach(e => e.querySelectorAll('[data-mots]').forEach(h => { let i = 0; h.innerHTML = h.textContent.trim().split(/\s+/).map(m => `<span class="mot" style="--i:${i++}">${esc(m)}</span>`).join(' '); }));
   $('#travaux').innerHTML = ['basic', 'avance'].map(k => `<div class="rang"><h3>${esc(REELS[k].titre)}</h3><div class="rang-vues">${REELS[k].videos.map((v, i) => `<button type="button" data-k="${k}" data-v="${i}" aria-label="Regarder ${esc(v.titre)}, ${esc(v.pour)}"><video muted loop playsinline preload="none" poster="${esc(v.affiche)}" data-src="${esc(v.apercu)}"></video><span>${esc(v.titre)}</span></button>`).join('')}</div></div>`).join('');
-  let mesure = 0;
+  let mesure = 0; const sous = temps.map(() => 0);
+  const mesurer = () => temps.forEach((e, i) => { const h = e.querySelector('h2'); if (h) sous[i] = h.offsetTop + h.offsetHeight; const q = e.querySelector('.pas-que'); if (q) q.style.top = sous[i] + h.offsetHeight / Math.max(1, Math.round(h.offsetHeight / parseFloat(getComputedStyle(h).fontSize))) * .35 + 'px'; });
+  document.fonts && document.fonts.ready.then(() => { mesurer(); mesure = 0; });
   const vues = [...R.querySelectorAll('#travaux video')], etapesDe = [...R.querySelectorAll('.chemin span')];
   $('#travaux').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { son.pause(); vues.forEach(v => v.pause()); lire(b.dataset.k, +b.dataset.v); } });
   const jouerVues = oui => vues.forEach(v => { if (oui) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); });
@@ -90,7 +94,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
     entrer() { dedans = true; n = 0; p = 0; trajet = null; seul = true; attente = -.6; u0 = 0; montrer(); },
     sortir() { if (!dedans) return; dedans = false; son.pause(); montrer(); return new Promise(o => setTimeout(o, 420)); },
     reprendre() { if (dedans && n === TRAVAUX) jouerVues(true); },
-    taille(l, h) { L = l; H = h; asp = l / h; tel = asp < 1; if (tel && mesure) { mesure = 0; etapesDe.forEach(e => { e.firstElementChild.style.cssText = ''; }); } },
+    taille(l, h) { L = l; H = h; asp = l / h; tel = asp < 1; bande = tel ? 1 : Math.min(1, (h < 480 ? 2.3 : 1.72) / asp); mesurer(); if (tel && mesure) { mesure = 0; etapesDe.forEach(e => { e.firstElementChild.style.cssText = ''; }); } },
     dessiner(renderer, dt, t, bloque) {
       dt = Math.min(dt, .1); vie += ((dedans ? 1 : 0) - vie) * (1 - Math.exp(-dt * (dedans ? 2.4 : 9))); if (vie < .004 && !dedans) return;
       if (trajet) { trajet.t += dt / trajet.d; const e = borne(trajet.t), k = e < .5 ? 2 * e * e : 1 - (2 - 2 * e) ** 2 / 2; p = mel(trajet.de, trajet.a, k); if (e >= 1) { p = trajet.a; trajet = null; } }
@@ -101,18 +105,18 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
       // les contenus tombent l'un après l'autre sur la courbe
       const ici = POSTS(); posts.forEach((m, j) => {
         const f = j < ici.length ? lis((p - 1 - .1 - j * .72 / ici.length) / .16) * (1 - lis((p - 3.05 - j * .03) / .3)) : 0; m.visible = f > .002 && vie > .02; if (!m.visible) return;
-        const b = auPoint(ici[j] + .05), l = tel ? .36 : .235, hy = l * asp * 9 / 32, parti = lis((p - 3.05 - j * .03) / .3);
+        const b = auPoint(ici[j] + .05 * bande), l = tel ? .46 : .27 * bande, hy = l * asp * 9 / 32, parti = lis((p - 3.05 - j * .03) / .3);
         dans(b[0], b[1] + hy + .05 + (1 - f) * (parti ? 1.1 : .5), b[2] - .02, m.position); const h = Math.tan(cam.fov * Math.PI / 360) * b[2]; m.scale.setScalar(l * h * asp * (.85 + .15 * f)); m.quaternion.copy(cam.quaternion).multiply(tourne.setFromAxisAngle(axe, .28 - .06 * j)); m.material.opacity = f * vie;
       });
       renderer.render(scene, cam);
-      // le compteur suit le bout de la ligne
+      // le compteur se lit juste sous la phrase, jamais dessus
       const vu = lis((p - .72) / .2) * (1 - lis((p - 3.1) / .25)) * vie; compteur.style.opacity = vu; compteur.style.visibility = vu > .01 ? 'visible' : 'hidden';
-      if (vu > .01) { if (p >= 3) u0 += dt; else u0 = 0; const e = p <= 1.05 ? 0 : p < 2 ? 1.6 * (p - 1.05) / .95 : 1.6 + 2.5 * lis(Math.min(1, p - 2)), v = p <= 1.05 ? 0 : Math.round(10 ** e * (1 + u0 * .035)); compteur.firstElementChild.textContent = nb.format(v); compteur.lastElementChild.textContent = v > 1 ? 'streams' : 'stream'; compteur.style.transform = `translate(${(q[0] + 1) / 2 * L}px,${(1 - q[1]) / 2 * H - (tel ? 64 * lis((p - 1.4) / .3) * (1 - lis((p - 2.2) / .6)) : 0)}px) translate(-100%,-100%)`; }
+      if (vu > .01) { if (p >= 3) u0 += dt; else u0 = 0; const e = p <= 1.05 ? 0 : p < 2 ? 1.6 * (p - 1.05) / .95 : 1.6 + 2.5 * lis(Math.min(1, p - 2)), v = p <= 1.05 ? 0 : Math.round(10 ** e * (1 + u0 * .035)); compteur.firstElementChild.textContent = nb.format(v); compteur.lastElementChild.textContent = v > 1 ? 'streams' : 'stream'; const k = Math.min(FIN - 1, Math.floor(p)); compteur.style.transform = `translate(${tel ? 0 : '-50%'},${mel(sous[k], sous[k + 1], lis(p - k))}px)`; }
       if (p > 5.2 && p < 6.8 && !tel && mesure !== L) {        // chaque phrase tient sur sa marche, sans toucher la montée suivante
         mesure = L; const mots = etapesDe.map(e => e.firstElementChild); mots.forEach(b => { b.style.fontSize = ''; b.style.whiteSpace = 'nowrap'; b.style.maxWidth = 'none'; });
-        const place = L * 1.05 * (.206 - .009 - .012), k = Math.min(1, ...mots.map(b => place / b.offsetWidth)); if (k < 1) mots.forEach(b => { b.style.fontSize = k.toFixed(3) + 'em'; });
+        const place = L * 1.05 * bande * (.206 - .009 - .012), k = Math.min(1, ...mots.map(b => place / b.offsetWidth)); if (k < 1) mots.forEach(b => { b.style.fontSize = k.toFixed(3) + 'em'; });
       }
-      if (p > 5.2 && p < 6.8) etapesDe.forEach((e, j) => { const g = auPoint(tel ? .06 + j * .29 : j ? .031 + j * .25 : .051); e.style.transform = `translate(${(g[0] + 1) / 2 * L}px,${(1 - g[1]) / 2 * H}px)`; e.style.setProperty('--v', lis((p - 5.35 - j * .14) / .16) * (1 - lis((p - 6.05) / .15))); });
+      if (p > 5.2 && p < 6.8) etapesDe.forEach((e, j) => { const g = auPoint(tel ? .06 + j * .29 : large(j ? .031 + j * .25 : .051)); e.style.transform = `translate(${(g[0] + 1) / 2 * L}px,${(1 - g[1]) / 2 * H}px)`; e.style.setProperty('--v', lis((p - 5.35 - j * .14) / .16) * (1 - lis((p - 6.05) / .15))); });
       if (!son.paused) son.volume = borne(son.volume + (entre(VOLUME) - son.volume) * Math.min(1, dt * 3));
     }
   };

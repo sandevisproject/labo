@@ -14,7 +14,7 @@ export function creerGalerie({ projets, vignette, esc, calme }) {
   // la planche : des rangées pleines, rien n'est recadré ; sur ordinateur tout tient d'un coup d'œil
   function ranger() {
     if (!ouverte) return;
-    const W = planche.clientWidth, H = planche.clientHeight, large = matchMedia('(min-width: 900px)').matches, esp = large ? 16 : 12, bas = large ? 0 : 48;
+    const W = planche.clientWidth, H = planche.clientHeight, large = matchMedia('(min-width: 900px) and (min-height: 500px)').matches, esp = large ? 16 : 12, bas = large ? 0 : 48;
     const total = rapports.reduce((a, b) => a + b, 0), essai = nb => {
       const lignes = [[]]; let s = 0;
       rapports.forEach((r, i) => { if (s + r / 2 > total / nb * lignes.length && lignes.length < nb) lignes.push([]); lignes.at(-1).push(i); s += r; });
@@ -42,9 +42,9 @@ export function creerGalerie({ projets, vignette, esc, calme }) {
     if (avant && avant.width && b.width) im.animate([{ transformOrigin: '0 0', transform: `translate(${avant.left - b.left}px,${avant.top - b.top}px) scale(${avant.width / b.width},${avant.height / b.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.3,.7,.1,1)' });
     else im.animate([{ opacity: 0, transform: `translateX(${sens * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
-  function toutVoir() { const i = choisie; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; ranger(); if (i >= 0) cases[i].focus({ preventScroll: matchMedia('(min-width: 900px)').matches }); }
+  function toutVoir() { const i = choisie; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; ranger(); if (i >= 0) cases[i].focus({ preventScroll: matchMedia('(min-width: 900px) and (min-height: 500px)').matches }); }
 
-  const autres = ['#graphisme', '#scene'].map($), large = matchMedia('(min-width: 900px)');
+  const autres = ['#graphisme', '#scene'].map($), large = matchMedia('(min-width: 900px) and (min-height: 500px)');
   function ouvrir(apres, seule) {
     if (ouverte) return; ouverte = true; fin = apres; depuis = document.activeElement; choisie = -1; marquer(-1); G.classList.remove('detail'); planche.inert = false; vue.inert = true; G.scrollTop = 0;
     G.inert = false; G.classList.add('ouverte'); autres.forEach(a => { a.inert = true; }); ranger(); charger().then(ranger); if (!seule) $('#galFermer').focus({ preventScroll: true });

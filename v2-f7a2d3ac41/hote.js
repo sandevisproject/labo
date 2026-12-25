@@ -1,6 +1,6 @@
 // Celui qui accueille : une silhouette en points assise au pied du λ (blender/accueil_corps.py).
 // Il respire, suit la souris des yeux, et propose la visite. Ses phrases sont dans accueil.json.
-import { creerPoints } from './points.js?v=1224b';
+import { creerPoints } from './points.js?v=1225a';
 export async function creerHote({ THREE, APP, MOBILE, camera, boite, esc, agir }) {
   const base = `plaques/${APP}-accueil-points`;
   const [infos, brut, D] = await Promise.all([fetch(base + '.json').then(r => r.json()), fetch(base + '.bin').then(r => r.arrayBuffer()), fetch('accueil.json').then(r => r.json())]);
@@ -22,9 +22,9 @@ export async function creerHote({ THREE, APP, MOBILE, camera, boite, esc, agir }
     taille(h, ratio) { nuage.taille(h, ratio); H.placer(); },
     // la conversation se tient à côté de sa tête ; sur téléphone elle est en bas, sous le nom
     placer() {
-      if (MOBILE || innerWidth < 761) { boite.style.left = boite.style.top = ''; return; }
+      if (innerWidth <= innerHeight) { boite.style.left = boite.style.top = ''; return; }
       v.copy(tete).project(camera); const px = (v.x + 1) / 2 * innerWidth, py = (1 - v.y) / 2 * innerHeight, l = boite.offsetWidth, h = boite.offsetHeight;
-      boite.style.left = Math.min(innerWidth - l - innerWidth * .034, px + Math.max(150, innerHeight * .25)) + 'px'; boite.style.top = Math.min(innerHeight - h - Math.max(20, innerHeight * .04), py - 26) + 'px';
+      boite.style.left = Math.min(innerWidth - l - innerWidth * .034, px + Math.max(innerHeight < 480 ? 90 : 150, innerHeight * .25)) + 'px'; boite.style.top = Math.min(innerHeight - h - Math.max(20, innerHeight * .04), py - 26) + 'px';
     },
     touche(pt) { v.copy(tete).project(camera); const dx = (pt.x - v.x) * camera.aspect, dy = pt.y - v.y; return present && u.uForme.value > .6 && Math.abs(dx) < .17 && dy < .09 && dy > -.52; },
     dessiner(renderer, la, pointeur, dt, t, sombre) {

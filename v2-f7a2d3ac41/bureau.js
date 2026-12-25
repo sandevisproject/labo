@@ -1,7 +1,7 @@
 // La salle communication et management : un bureau face à une grande fenêtre (blender/bureau.py).
 // Ce qui vit ici : la silhouette en points, le jardin qui bouge derrière la vitre, les noms posés sur les objets.
 // Les missions se changent dans missions.json, sans refaire d'image.
-import { creerPoints } from './points.js?v=1224b';
+import { creerPoints } from './points.js?v=1225a';
 export async function creerBureau({ THREE, APP, MOBILE, gsap, uAsp, boite, missions }) {
   const base = `plaques/${APP}-bureau`, json = f => fetch(f).then(r => r.json()), tex = new THREE.TextureLoader();
   const image = f => new Promise((ok, non) => tex.load(f, t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }, undefined, non));
@@ -42,8 +42,12 @@ export async function creerBureau({ THREE, APP, MOBILE, gsap, uAsp, boite, missi
     taille(l, h, ratioPixels) {
       cam.aspect = l / h; cam.updateProjectionMatrix(); nuage.taille(h, ratioPixels);
       // les noms montent en escalier vers la droite, texte à gauche du fil : aucun fil ne traverse un nom
+      // un nom trop long pour la place qui reste à gauche de son fil est écrit un peu plus petit, tous de la même taille
+      noms.forEach(n => { n.e.style.fontSize = ''; }); const bord = parseFloat(getComputedStyle(boite.parentElement.querySelector('.reels-texte')).left) || 18, serre = Math.min(1, ...noms.map(n => (ecran(n.o[0])[0] * l - bord) / n.e.offsetWidth)); if (serre < 1) noms.forEach(n => { n.e.style.fontSize = Math.max(15, parseFloat(getComputedStyle(n.e).fontSize) * serre) + 'px'; });
       const places = noms.map(n => ecran(n.o[0])), haut = Math.min(...places.map(p => 1 - p[1])) * h;
-      noms.forEach((n, i) => { const [x, y] = places[i], top = (1 - y) * h; n.e.style.left = `${x * l}px`; n.e.style.top = `${top}px`; n.e.style.setProperty('--h', `${top - haut + h * (MOBILE ? .11 : .14) + i * n.e.firstChild.offsetHeight * 1.35}px`); });
+      // l'escalier se resserre s'il touchait le menu
+      const lig = noms[0].e.firstChild.offsetHeight, libre = haut - 66 - lig, pied = Math.min(h * (MOBILE ? .11 : .14), Math.max(h * .02, libre - (noms.length - 1) * lig * 1.35)), marche = Math.min(lig * 1.35, Math.max(lig, (libre - pied) / (noms.length - 1)));
+      noms.forEach((n, i) => { const [x, y] = places[i], top = (1 - y) * h; n.e.style.left = `${x * l}px`; n.e.style.top = `${top}px`; n.e.style.setProperty('--h', `${top - haut + pied + i * marche}px`); });
       const c = choisi; choisi = null; if (c) choisir(c);
     },
     entrer() { forme = true; }, sortir() { forme = false; choisir(null); },

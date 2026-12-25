@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1224b">
+<link rel="stylesheet" href="style.css?v=1225a">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -58,22 +58,24 @@
   <div class="temps"><p class="chemin"><span><b>De la stratégie</b></span> <span><b>à la direction artistique,</b></span> <span><b>puis de la captation</b></span> <span><b>au produit fini.</b></span></p></div>
   <div class="temps fin"><h2 data-mots>Je suis là pour vous aider.</h2><p class="pas-que" data-mots>Mais pas que sur ça…</p></div>
   <p class="compteur" id="compteur" aria-hidden="true"><b>0</b> <span>stream</span></p>
+  <div class="recit-bas">
   <button class="bouton ecouter" id="ecouter" type="button"><span>Écouter</span><span class="long">&nbsp;le son</span></button>
   <button class="avancer" id="avancer2" type="button"><span>Voir mon travail</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+  </div>
 </section>
 
 <section class="reels" id="graphisme" aria-label="Graphisme et photographie">
   <div class="temps besoins">
     <h2><span class="mot mais" style="--i:0">Mais sortir</span> <span class="mot" style="--i:2">un son,</span> <span class="mot" style="--i:4">c’est aussi</span> <span class="mot" style="--i:6">avoir d’autres</span> <span class="mot" style="--i:8">besoins.</span></h2>
-    <i class="piste"></i><canvas id="objets" aria-hidden="true"></canvas>
+    <i class="piste"></i><canvas id="toileObjets" aria-hidden="true"></canvas>
     <ul><li><span>Cover</span></li><li><span>Photo</span></li><li><span>Affiche</span></li><li><span>Dossier de presse</span></li><li><span>Graphisme</span></li></ul>
   </div>
   <div class="temps grand"><h2 data-mots>Je suis là aussi pour ça.</h2></div>
   <div class="reels-texte">
     <h2 class="nom">Graphisme <i>et photographie</i></h2>
     <p class="accroche">De la feuille blanche à l’image finie.</p>
-    <button class="bouton" id="btnGalerie" type="button">Voir toutes les créations</button>
-    <button class="avancer" id="avancer3" type="button"><span>Vers la communication</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+    <div class="suites"><button class="bouton" id="btnGalerie" type="button">Voir toutes les créations</button>
+    <button class="avancer" id="avancer3" type="button"><span>Vers la communication</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button></div>
   </div>
 </section>
 
@@ -150,6 +152,6 @@
 
 <main class="grille" id="grille" hidden></main>
 
-<script type="module" src="main.js?v=1224b"></script>
+<script type="module" src="main.js?v=1225a"></script>
 </body>
 </html>

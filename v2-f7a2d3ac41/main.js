@@ -5,7 +5,13 @@ let THREE, SVGLoader, gsap;
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const MOBILE = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches;
+// les images « téléphone » sont cadrées en hauteur : un téléphone tenu à l'horizontale reçoit celles de l'ordinateur
+const enHauteur = () => matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches && innerWidth < innerHeight;
+const MOBILE = enHauteur();
+if (matchMedia('(pointer: coarse)').matches) {          // on tourne le téléphone : la salle se recharge au bon cadrage, jamais pendant une vidéo
+  let attente = 0; const verifier = () => { clearTimeout(attente); attente = setTimeout(() => { if (enHauteur() === MOBILE) return; if (document.fullscreenElement || document.querySelector('.lecteur.ouvert')) verifier(); else location.reload(); }, 500); };
+  addEventListener('resize', verifier);
+}
 const CALME = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CAT = { video: 'Vidéo', graphisme: 'Graphisme' };
 const vignette = p => 'vignettes/' + p.vignette.split('/').pop().replace(/\.[^.]+$/, '') + '.webp';
@@ -327,14 +333,14 @@ function scene3d() {
   let atelier = null, atelierPret = null;
   const films = {}, filmsPrets = {};      // passages 2 (plateau ↔ atelier), 3 (atelier ↔ bureau), 4 (bureau ↔ jardin)
   function chargerFilm(k) {
-    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1224b').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
+    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1225a').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
     return filmsPrets[k];
   }
   // toutes les créations, à plat : le ruban reste un décor, la galerie flotte devant la salle
   let galerie = null;
-  const galeriePrete = import('./galerie.js?v=1224b').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
+  const galeriePrete = import('./galerie.js?v=1225a').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
   galeriePrete.catch(err => console.warn('galerie indisponible', err));
-  let besoins = null; const besoinsPrets = import('./besoins.js?v=1224b').then(m => { besoins = m.creerBesoins({ THREE, mobile: MOBILE, esc }); if (window.__labo) window.__labo.besoins = besoins; });
+  let besoins = null; const besoinsPrets = import('./besoins.js?v=1225a').then(m => { besoins = m.creerBesoins({ THREE, mobile: MOBILE, esc }); if (window.__labo) window.__labo.besoins = besoins; });
   besoinsPrets.catch(err => console.warn('suite du récit indisponible', err));
   function ouvrirGalerie(seule) { if (besoins) besoins.arreter(); if (salle !== 2 || enRoute || !galerie || galerie.ouverte) return; montrerEtiquette(null); canvas.classList.remove('survol'); atelier.effleurer(false); galerie.ouvrir(() => { pointeur.set(9, 9); repos = performance.now() + 400; }, seule === true); }
   $('#btnGalerie').onclick = () => ouvrirGalerie();
@@ -355,29 +361,29 @@ function scene3d() {
   // celui qui accueille, assis au pied du λ
   let hote = null, dejaVenu = false;
   function accueillir() { if (!hote || salle || !pret) return; hote.dire(dejaVenu ? 'retour' : 'debut'); dejaVenu = true; $('#parole').classList.add('vu'); }
-  import('./hote.js?v=1224b').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
+  import('./hote.js?v=1225a').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
     .then(h => { hote = h; taille(); if (window.__labo) window.__labo.hote = h; if (pret) accueillir(); }).catch(err => console.warn('accueil indisponible', err));
   let jardin = null, jardinPret = null;
   function chargerJardin() {
-    if (!jardinPret) { jardinPret = import('./jardin.js?v=1224b').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
+    if (!jardinPret) { jardinPret = import('./jardin.js?v=1225a').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
     return jardinPret;
   }
   let bureau = null, bureauPret = null;
   function chargerBureau() {
-    if (!bureauPret) { bureauPret = import('./bureau.js?v=1224b').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
+    if (!bureauPret) { bureauPret = import('./bureau.js?v=1225a').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
     return bureauPret;
   }
   // l'atelier est lourd : on ne le charge que lorsqu'on approche
   function chargerAtelier() {
     if (!atelierPret) {
-      atelierPret = import('./atelier.js?v=1224b').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp }))
+      atelierPret = import('./atelier.js?v=1225a').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp }))
         .then(a => { atelier = a; taille(); aChauffer.push(() => { a.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.atelier = a; });
       atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
       chargerFilm('2').catch(() => {});
     }
     return atelierPret;
   }
-  let coupure = null; import('./coupure.js?v=1224b').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
+  let coupure = null; import('./coupure.js?v=1225a').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
   async function aller(n) {
     if (enRoute || n === salle || ouvert || !pret) return; if (galerie && galerie.ouverte) galerie.fermer(); if (besoins) besoins.arreter();
     const de = salle, sens = n > de ? 1 : 0, proche = Math.abs(n - de) === 1, suite = proche && Math.min(de, n) > 0 ? String(Math.min(de, n) + 1) : ''; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
@@ -715,9 +721,9 @@ function scene3d() {
     $('#chargement').classList.add('fini');
     manager.onLoad = () => {};
     // la salle suivante se charge pendant qu'on regarde celle-ci
-    plateauPret = import('./plateau.js?v=1224b').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(async p => { plateau = p; try { recit = (await import('./recit.js?v=1224b')).creerRecit({ THREE, REELS, cam: p.cam, esc, lire: lireEcran, partir: n => aller(n) }); } catch (err) { console.warn('récit indisponible', err); } taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) { window.__labo.plateau = p; window.__labo.recit = recit; } });
+    plateauPret = import('./plateau.js?v=1225a').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(async p => { plateau = p; try { recit = (await import('./recit.js?v=1225a')).creerRecit({ THREE, REELS, cam: p.cam, esc, lire: lireEcran, partir: n => aller(n) }); } catch (err) { console.warn('récit indisponible', err); } taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) { window.__labo.plateau = p; window.__labo.recit = recit; } });
     plateauPret.catch(() => {});
-    import('./traversee.js?v=1224b').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
+    import('./traversee.js?v=1225a').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
       e: 1, duration: 4.2, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },
