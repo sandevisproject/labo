@@ -101,11 +101,16 @@ body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 .reponse{min-height:44px;display:flex;align-items:center;font-size:clamp(21px,1.6vw,25px);line-height:1.1}
 .accueil:not(.cache) .parole.vu .reponse{pointer-events:auto}
 @media (max-aspect-ratio:1/1){
-  .parole{position:static;width:auto;margin-top:10px}.parole::before{display:none}
-  .parole-dit{font-size:clamp(23px,3.2vw,34px);margin-bottom:4px}.reponse{font-size:clamp(21px,2.8vw,28px)}
+  .parole{position:static;width:auto;margin-top:5px}.parole::before{display:none}
+  .parole-dit{font-size:clamp(17px,5.2vw,30px);margin-bottom:6px}.reponse{font-size:clamp(17px,5.2vw,28px)}
   .accueil .accroche,.accueil .aide{display:none}
-  .accueil .nom{font-size:min(10.6vw,84px);white-space:nowrap}
-  .parole-reponses{flex-flow:row wrap;gap:0 26px}
+  .accueil .nom{font-size:min(8.4vw,64px);white-space:nowrap}
+  /* une seule action saute aux yeux : la trace orange pleine */
+  .parole-reponses{align-items:center}
+  .reponse.forte{min-height:52px;margin:0 1.25em 0 .35em;font-size:clamp(23px,6.6vw,34px)}
+  .reponse.forte span{color:var(--nuit);text-shadow:none}
+  .reponse.forte span::after{height:1.5em;bottom:-.2em;left:-.5em;right:-1.7em}
+  .parole-reponses{flex-flow:row wrap;gap:0 clamp(16px,5.4vw,30px)}
 }
 
 /* ---------- les deux fenêtres vidéo ---------- */
@@ -381,8 +386,7 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   .reels .nom{font-size:32px}.suites>*,.suites>.avancer.avancer,.suites>#btnGalerie,.reels-texte .avancer{margin-top:2px}
   .coordonnees{font-size:24px;margin-top:0}
 }
-/* « Tous les projets » a sa propre ligne sous les réponses, au lieu de tomber dessus */
+/* sur téléphone, « Tous les projets » est dans la conversation (« Tout voir d’un coup ») */
 @media (max-width:760px) and (max-aspect-ratio:1/1){
-  .accueil{padding-bottom:calc(var(--bas) + 40px)}
-  body:not(.mode-grille) .haut #btnGrille{right:auto;left:var(--marge);bottom:calc(var(--bas) - 8px)}
+  body:not(.mode-grille) .haut #btnGrille{display:none}
 }

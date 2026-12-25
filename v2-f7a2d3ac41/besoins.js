@@ -1,6 +1,6 @@
 // La suite du récit, à l'entrée de la salle graphisme : les autres besoins autour d'un son, puis la galerie s'ouvre.
 // Les phrases sont dans index.html (section « graphisme »). Racontée une seule fois par visite ; un clic, la molette ou un glissé passe à la suite.
-import { creerObjets } from './objets.js?v=1225a';
+import { creerObjets } from './objets.js?v=1225b';
 export function creerBesoins({ THREE, esc, mobile }) {
   const G = document.querySelector('#graphisme'), temps = [...G.querySelectorAll('.temps')], liste = [...G.querySelectorAll('.besoins li')], debut = G.querySelector('.mais');
   let n = -1, minuteurs = [], finir = null, deja = false, objets = null;

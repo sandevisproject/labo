@@ -1,19 +1,17 @@
 {
-  "_mode_d_emploi": "Ce que dit le personnage de l’accueil. Chaque étape a une phrase (dit) et des réponses. Une réponse mène à une autre étape (vers), à une salle (salle : 1 réels, 2 graphisme, 3 communication, 4 contact) ou à la page de tous les projets (grille).",
-  "debut": { "dit": ["Bonjour, moi c’est Brian.", "Vous venez voir mon travail, ou jouer ?"], "reponses": [
-    { "texte": "Voir votre travail", "vers": "travail" },
-    { "texte": "Jouer", "vers": "jeux" },
-    { "texte": "Vous contacter", "salle": 4 } ] },
+  "_mode_d_emploi": "Ce que dit le personnage de l’accueil. Chaque étape a une phrase (dit) et des réponses. Une réponse mène à une autre étape (vers), à une salle (salle : 1 réels, 2 graphisme, 3 communication, 4 contact) ou à la page de tous les projets (grille). Sur téléphone : dit_tel remplace la phrase, une réponse « ordi » n’est pas montrée (déjà dans le menu). L’étape « jeux » attend les jeux : pour la rouvrir, remettre une réponse { texte : Jouer, vers : jeux }. « fort » : le bouton mis en avant.",
+  "debut": { "dit": ["Bonjour, moi c’est Brian.", "Vous venez voir mon travail ?"], "dit_tel": ["Vous venez voir mon travail ?"], "reponses": [
+    { "texte": "Découvrir mon travail", "vers": "travail", "fort": true },
+    { "texte": "Me contacter", "salle": 4, "ordi": true } ] },
   "travail": { "dit": ["Par quoi on commence ?"], "reponses": [
     { "texte": "Les réels", "salle": 1 },
     { "texte": "Le graphisme", "salle": 2 },
     { "texte": "La communication", "salle": 3 },
     { "texte": "Tout voir d’un coup", "grille": true } ] },
   "jeux": { "dit": ["J’ai créé des jeux, ils arrivent bientôt ici.", "En attendant, je vous montre mon travail ?"], "reponses": [
-    { "texte": "Oui, montrez-moi", "vers": "travail" },
+    { "texte": "Oui, montrez-moi", "vers": "travail", "fort": true },
     { "texte": "Revenir au début", "vers": "debut" } ] },
-  "retour": { "dit": ["Vous revoilà.", "On continue la visite ?"], "reponses": [
-    { "texte": "Voir votre travail", "vers": "travail" },
-    { "texte": "Jouer", "vers": "jeux" },
-    { "texte": "Vous contacter", "salle": 4 } ] }
+  "retour": { "dit": ["Vous revoilà.", "On continue la visite ?"], "dit_tel": ["Vous revoilà. On continue la visite ?"], "reponses": [
+    { "texte": "Découvrir mon travail", "vers": "travail", "fort": true },
+    { "texte": "Me contacter", "salle": 4, "ordi": true } ] }
 }
