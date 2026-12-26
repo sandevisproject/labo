@@ -1,6 +1,6 @@
 // La salle graphisme : l'atelier et son ruban de papier. Le décor et la lumière viennent de Blender (blender/atelier.py) ;
 // ici le ruban est une vraie surface 3D qui ondule. Il fait partie du décor : les créations se regardent dans la galerie (galerie.js).
-export async function creerAtelier({ THREE, APP, MOBILE, gsap, tex, couche, uAsp }) {
+export async function creerAtelier({ THREE, APP, MOBILE, gsap, tex, couche, uAsp, uGros }) {
   const base = `plaques/${APP}-atelier`;
   const J = await fetch(base + '.json').then(r => r.json());
   const charge = nom => new Promise((ok, non) => tex.load(nom, t => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }, undefined, non));

@@ -26,7 +26,8 @@ const MISSIONS = await fetch('missions.json').then(r => r.json());
 const LOGO_D = (await fetch('logo.svg').then(r => r.text())).match(/ d="([^"]+)"/)[1];
 
 $('#nom').innerHTML = `${esc(S.nom)} <i>${esc(S.prenom)}</i>`;
-$('#accroche').textContent = S.accroche; if (MOBILE) $('#aide').textContent = 'Faites tourner le mur, touchez un projet.';
+$('#accroche').textContent = S.accroche; $('#ouvreNom').textContent = `${S.nom} ${S.prenom}`; $('#ouvrePhrase').innerHTML = S.accroche.split(/(?<=,)\s+/).map(m => `<span>${esc(m)}</span>`).join(' ');
+const nomLu = Promise.race([document.fonts.ready, new Promise(o => setTimeout(o, 4000))]).then(() => performance.now());   // à partir de quand le nom est lisible
 $('#lienInsta').href = S.instagram;
 // les coordonnées viennent de projets.json (« site ») ; un champ vide ne s'affiche pas
 const COORD = [S.mail && `<a href="mailto:${esc(S.mail)}">${esc(S.mail)}</a>`, S.instagram && `<a href="${esc(S.instagram)}" target="_blank" rel="noopener">@${esc(S.instagram.replace(/\/+$/, '').split('/').pop())}</a>`].filter(Boolean).join('');
@@ -226,14 +227,14 @@ function scene3d() {
   const APP = MOBILE ? 'tel' : 'ordi';
   const plaque = (nom, couleur = true) => { const t = tex.load(`plaques/${APP}-${nom}.webp`); if (couleur) t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
   const fondTex = plaque('fond'), lambdaTex = plaque('avant'), lumTex = plaque('lumiere', false);
-  const ecran = { uRes: { value: new THREE.Vector2(1, 1) }, uLum: { value: lumTex }, uAsp: { value: 1 } };   // uAsp : largeur du cadre / largeur de l'image
+  const ecran = { uRes: { value: new THREE.Vector2(1, 1) }, uLum: { value: lumTex }, uAsp: { value: 1 }, uGros: { value: 1 } };   // uAsp : largeur du cadre / largeur de l'image ; uGros : agrandissement quand la fenêtre est plus large que l'image
   const allume = { value: 0 }, assombri = { value: 1 };
   const coucheCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const couche = (t, libre = false, centre = .5) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { uMap: { value: t }, uAsp: ecran.uAsp, uAllume: libre ? { value: 1 } : allume, uSombre: libre ? { value: 1 } : assombri, uZoom: { value: 1 }, uForce: { value: 1 }, uAlpha: { value: 1 }, uCentre: { value: centre }, uDec: { value: 0 } },
-      vertexShader: `varying vec2 vUv; uniform float uAsp, uZoom, uCentre, uDec; void main(){ vUv = vec2(.5 + uDec + (uv.x - .5) * uAsp / uZoom, uCentre + (uv.y - uCentre) / uZoom); gl_Position = vec4(position.xy, 0., 1.); }`,
+      uniforms: { uMap: { value: t }, uAsp: ecran.uAsp, uGros: ecran.uGros, uAllume: libre ? { value: 1 } : allume, uSombre: libre ? { value: 1 } : assombri, uZoom: { value: 1 }, uForce: { value: 1 }, uAlpha: { value: 1 }, uCentre: { value: centre }, uDec: { value: 0 } },
+      vertexShader: `varying vec2 vUv; uniform float uAsp, uGros, uZoom, uCentre, uDec; void main(){ vUv = vec2(.5 + uDec + (uv.x - .5) * uAsp / uZoom, uCentre + (.5 + (uv.y - .5) / uGros - uCentre) / uZoom); gl_Position = vec4(position.xy, 0., 1.); }`,
       fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform float uAllume, uSombre, uForce, uAlpha;
         void main(){ vec4 c = texture2D(uMap, clamp(vUv, 0., 1.)); vec2 hb = max(max(-vUv, vUv - 1.), 0.); c.rgb *= uAllume * uSombre * uForce * (1. - smoothstep(0., .05, max(hb.x, hb.y))); c.a *= uAlpha; gl_FragColor = c;
         #include <colorspace_fragment>
@@ -247,9 +248,9 @@ function scene3d() {
   function eclairer(mat) {
     mat.userData.lumF = { value: 1 };
     mat.onBeforeCompile = sh => {
-      sh.uniforms.uLum = ecran.uLum; sh.uniforms.uRes = ecran.uRes; sh.uniforms.uAsp = ecran.uAsp; sh.uniforms.uLumF = mat.userData.lumF;
-      sh.fragmentShader = 'uniform sampler2D uLum; uniform vec2 uRes; uniform float uAsp, uLumF;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        vec2 q = gl_FragCoord.xy / uRes; q.x = .5 + (q.x - .5) * uAsp;
+      sh.uniforms.uLum = ecran.uLum; sh.uniforms.uRes = ecran.uRes; sh.uniforms.uAsp = ecran.uAsp; sh.uniforms.uGros = ecran.uGros; sh.uniforms.uLumF = mat.userData.lumF;
+      sh.fragmentShader = 'uniform sampler2D uLum; uniform vec2 uRes; uniform float uAsp, uGros, uLumF;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 q = gl_FragCoord.xy / uRes; q = .5 + (q - .5) * vec2(uAsp, 1. / uGros);
         float lum = texture2D(uLum, clamp(q, 0., 1.)).r;
         diffuseColor.rgb *= mix(1., .28 + lum * 1.45, uLumF);`);
     };
@@ -333,14 +334,14 @@ function scene3d() {
   let atelier = null, atelierPret = null;
   const films = {}, filmsPrets = {};      // passages 2 (plateau ↔ atelier), 3 (atelier ↔ bureau), 4 (bureau ↔ jardin)
   function chargerFilm(k) {
-    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1225b').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
+    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1226a').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
     return filmsPrets[k];
   }
   // toutes les créations, à plat : le ruban reste un décor, la galerie flotte devant la salle
   let galerie = null;
-  const galeriePrete = import('./galerie.js?v=1225b').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
+  const galeriePrete = import('./galerie.js?v=1226a').then(g => { galerie = g.creerGalerie({ projets: P.filter(p => p.categorie === 'graphisme'), vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
   galeriePrete.catch(err => console.warn('galerie indisponible', err));
-  let besoins = null; const besoinsPrets = import('./besoins.js?v=1225b').then(m => { besoins = m.creerBesoins({ THREE, mobile: MOBILE, esc }); if (window.__labo) window.__labo.besoins = besoins; });
+  let besoins = null; const besoinsPrets = import('./besoins.js?v=1226a').then(m => { besoins = m.creerBesoins({ THREE, mobile: MOBILE, esc }); if (window.__labo) window.__labo.besoins = besoins; });
   besoinsPrets.catch(err => console.warn('suite du récit indisponible', err));
   function ouvrirGalerie(seule) { if (besoins) besoins.arreter(); if (salle !== 2 || enRoute || !galerie || galerie.ouverte) return; montrerEtiquette(null); canvas.classList.remove('survol'); atelier.effleurer(false); galerie.ouvrir(() => { pointeur.set(9, 9); repos = performance.now() + 400; }, seule === true); }
   $('#btnGalerie').onclick = () => ouvrirGalerie();
@@ -361,29 +362,29 @@ function scene3d() {
   // celui qui accueille, assis au pied du λ
   let hote = null, dejaVenu = false;
   function accueillir() { if (!hote || salle || !pret) return; hote.dire(dejaVenu ? 'retour' : 'debut'); dejaVenu = true; $('#parole').classList.add('vu'); }
-  import('./hote.js?v=1225b').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
+  import('./hote.js?v=1226a').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
     .then(h => { hote = h; taille(); if (window.__labo) window.__labo.hote = h; if (pret) accueillir(); }).catch(err => console.warn('accueil indisponible', err));
   let jardin = null, jardinPret = null;
   function chargerJardin() {
-    if (!jardinPret) { jardinPret = import('./jardin.js?v=1225b').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
+    if (!jardinPret) { jardinPret = import('./jardin.js?v=1226a').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp, uGros: ecran.uGros })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
     return jardinPret;
   }
   let bureau = null, bureauPret = null;
   function chargerBureau() {
-    if (!bureauPret) { bureauPret = import('./bureau.js?v=1225b').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
+    if (!bureauPret) { bureauPret = import('./bureau.js?v=1226a').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, uGros: ecran.uGros, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
     return bureauPret;
   }
   // l'atelier est lourd : on ne le charge que lorsqu'on approche
   function chargerAtelier() {
     if (!atelierPret) {
-      atelierPret = import('./atelier.js?v=1225b').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp }))
+      atelierPret = import('./atelier.js?v=1226a').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp, uGros: ecran.uGros }))
         .then(a => { atelier = a; taille(); aChauffer.push(() => { a.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.atelier = a; });
       atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
       chargerFilm('2').catch(() => {});
     }
     return atelierPret;
   }
-  let coupure = null; import('./coupure.js?v=1225b').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
+  let coupure = null; import('./coupure.js?v=1226a').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
   async function aller(n) {
     if (enRoute || n === salle || ouvert || !pret) return; if (galerie && galerie.ouverte) galerie.fermer(); if (besoins) besoins.arreter();
     const de = salle, sens = n > de ? 1 : 0, proche = Math.abs(n - de) === 1, suite = proche && Math.min(de, n) > 0 ? String(Math.min(de, n) + 1) : ''; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
@@ -488,7 +489,7 @@ function scene3d() {
 
     // où il doit flotter
     const dist = MOBILE ? 3.1 : 3.3;
-    const vh = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), vw = vh * camera.aspect;
+    const vh = 2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom, vw = vh * camera.aspect;
     const boite = MOBILE ? [vw * .86, vh * .4] : [vw * .46, vh * .74];
     const k = Math.min(boite[0] / m.userData.w, boite[1] / m.userData.h);
     const avant = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -573,15 +574,17 @@ function scene3d() {
   const horloge = new THREE.Clock();
   function taille() {
     renderer.setSize(innerWidth, innerHeight, false);
-    camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+    camera.aspect = innerWidth / innerHeight;
+    // fenêtre plus large que l'image : on agrandit un peu, décor et 3D ensemble, au lieu de laisser des bords vides
+    const gros = camera.zoom = ecran.uGros.value = Math.max(1, Math.min(1.4, camera.aspect / RAPPORT)); camera.updateProjectionMatrix();
     renderer.getDrawingBufferSize(ecran.uRes.value);
-    ecran.uAsp.value = camera.aspect / RAPPORT;
-    if (plateau) { plateau.taille(innerWidth, innerHeight, renderer.getPixelRatio()); } if (recit) recit.taille(innerWidth, innerHeight);
+    ecran.uAsp.value = camera.aspect / RAPPORT / gros;
+    if (plateau) { plateau.cam.zoom = gros; plateau.taille(innerWidth, innerHeight, renderer.getPixelRatio()); } if (recit) recit.taille(innerWidth, innerHeight);
     if (traversee) traversee.taille(camera.aspect);
     Object.values(films).forEach(f => f.taille(camera.aspect));
-    if (hote) hote.taille(innerHeight, renderer.getPixelRatio());
-    if (atelier) atelier.taille(innerWidth, innerHeight);
-    if (bureau) bureau.taille(innerWidth, innerHeight, renderer.getPixelRatio());
+    if (hote) hote.taille(innerHeight * gros, renderer.getPixelRatio());
+    if (atelier) { atelier.cam.zoom = gros; atelier.taille(innerWidth, innerHeight); }
+    if (bureau) { bureau.cam.zoom = gros; bureau.taille(innerWidth, innerHeight, renderer.getPixelRatio()); }
   }
   addEventListener('resize', taille); taille();
   let plateauPret = new Promise(() => {});
@@ -718,22 +721,23 @@ function scene3d() {
       });
       vv.v.play().catch(() => {});
     }
-    $('#chargement').classList.add('fini');
     manager.onLoad = () => {};
     // la salle suivante se charge pendant qu'on regarde celle-ci
-    plateauPret = import('./plateau.js?v=1225b').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(async p => { plateau = p; try { recit = (await import('./recit.js?v=1225b')).creerRecit({ THREE, REELS, cam: p.cam, esc, lire: lireEcran, partir: n => aller(n) }); } catch (err) { console.warn('récit indisponible', err); } taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) { window.__labo.plateau = p; window.__labo.recit = recit; } });
+    plateauPret = import('./plateau.js?v=1226a').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(async p => { plateau = p; try { recit = (await import('./recit.js?v=1226a')).creerRecit({ THREE, REELS, cam: p.cam, esc, lire: lireEcran, partir: n => aller(n) }); } catch (err) { console.warn('récit indisponible', err); } taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) { window.__labo.plateau = p; window.__labo.recit = recit; } });
     plateauPret.catch(() => {});
-    import('./traversee.js?v=1225b').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
+    import('./traversee.js?v=1226a').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
-      e: 1, duration: 4.2, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },
+      e: 1, duration: 4.2, paused: true, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },
       onComplete: () => { intro = 1; pret = true; accueillir(); const i = HASH.indexOf(location.hash); if (i > 0) aller(i); }
     });
+    // l'écran d'ouverture porte le nom et la phrase : on laisse le temps de les lire, puis la salle s'ouvre
+    let leve = false; const lever = () => { if (leve) return; leve = true; $('#chargement').classList.add('fini'); tl.play(); setTimeout(() => $('#accueil').classList.remove('cache'), 2600); };
+    nomLu.then(t => setTimeout(lever, location.hash ? 0 : Math.max(0, t + 2600 - performance.now())));
     // un clic ou un défilement pendant l'intro l'accélère
-    const presser = () => tl.timeScale(3.5);
+    const presser = () => { lever(); tl.timeScale(3.5); };
     addEventListener('pointerdown', presser, { once: true });
     addEventListener('wheel', presser, { once: true, passive: true });
-    setTimeout(() => $('#accueil').classList.remove('cache'), 2600);
   };
   if (location.search.includes('debug')) (gsap.ticker.lagSmoothing(0), window.__labo = { camera, scene, renderer, ciel, panneaux, videos, particules, allume, aller, get avancee() { return avancee; }, set avancee(v) { avancee = v; }, get etat() { return { etape, imageF, voile, part, dansPlateau, salle, enRoute }; } });
   requestAnimationFrame(image);

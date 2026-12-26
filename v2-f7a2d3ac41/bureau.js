@@ -1,16 +1,16 @@
 // La salle communication et management : un bureau face à une grande fenêtre (blender/bureau.py).
 // Ce qui vit ici : la silhouette en points, le jardin qui bouge derrière la vitre, les noms posés sur les objets.
 // Les missions se changent dans missions.json, sans refaire d'image.
-import { creerPoints } from './points.js?v=1225b';
-export async function creerBureau({ THREE, APP, MOBILE, gsap, uAsp, boite, missions }) {
+import { creerPoints } from './points.js?v=1226a';
+export async function creerBureau({ THREE, APP, MOBILE, gsap, uAsp, uGros, boite, missions }) {
   const base = `plaques/${APP}-bureau`, json = f => fetch(f).then(r => r.json()), tex = new THREE.TextureLoader();
   const image = f => new Promise((ok, non) => tex.load(f, t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }, undefined, non));
   const [J, infos, brut, fixe, masque] = await Promise.all([json(base + '.json'), json(base + '-points.json'), fetch(base + '-points.bin').then(r => r.arrayBuffer()), image(base + '.webp'), image(base + '-masque.webp')]);
   const cam = new THREE.PerspectiveCamera(J.cam[2], 1, .1, 60); cam.position.set(...J.cam[0]); cam.lookAt(...J.cam[1]); cam.updateMatrixWorld();
   const nuage = creerPoints({ THREE, infos, brut, MOBILE }), scenePoints = new THREE.Scene(); scenePoints.add(nuage.points);
-  const u = { uMap: { value: fixe }, uMasque: { value: masque }, uAsp, uT: { value: 0 }, uForce: { value: 1 }, uC: { value: new THREE.Vector4(0, 0, 1, 1) }, uK: { value: 0 } };
+  const u = { uMap: { value: fixe }, uMasque: { value: masque }, uAsp, uGros, uT: { value: 0 }, uForce: { value: 1 }, uC: { value: new THREE.Vector4(0, 0, 1, 1) }, uK: { value: 0 } };
   const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u,
-    vertexShader: 'varying vec2 vUv, vE; uniform float uAsp; void main(){ vE = uv; vUv = vec2(.5 + (uv.x - .5) * uAsp, uv.y); gl_Position = vec4(position.xy, 0., 1.); }',
+    vertexShader: 'varying vec2 vUv, vE; uniform float uAsp, uGros; void main(){ vE = uv; vUv = vec2(.5 + (uv.x - .5) * uAsp, .5 + (uv.y - .5) / uGros); gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `varying vec2 vUv, vE; uniform sampler2D uMap, uMasque; uniform float uForce, uK, uT, uAsp; uniform vec4 uC;
       void main(){
         vec2 q = clamp(vUv, .002, .998); float j = texture2D(uMasque, q).r;
@@ -38,9 +38,9 @@ export async function creerBureau({ THREE, APP, MOBILE, gsap, uAsp, boite, missi
     n.e.onfocus = () => { if (n.e.matches(':focus-visible')) choisir(n); }; n.e.onblur = () => choisir(null); n.e.onclick = e => choisir(choisi === n && e.pointerType === 'touch' ? null : n);
   }
   return {
-    u, noms, choisir, nuage,
+    cam, u, noms, choisir, nuage,
     taille(l, h, ratioPixels) {
-      cam.aspect = l / h; cam.updateProjectionMatrix(); nuage.taille(h, ratioPixels);
+      cam.aspect = l / h; cam.updateProjectionMatrix(); nuage.taille(h * cam.zoom, ratioPixels);
       // les noms montent en escalier vers la droite, texte à gauche du fil : aucun fil ne traverse un nom
       // un nom trop long pour la place qui reste à gauche de son fil est écrit un peu plus petit, tous de la même taille
       noms.forEach(n => { n.e.style.fontSize = ''; }); const bord = parseFloat(getComputedStyle(boite.parentElement.querySelector('.reels-texte')).left) || 18, serre = Math.min(1, ...noms.map(n => (ecran(n.o[0])[0] * l - bord) / n.e.offsetWidth)); if (serre < 1) noms.forEach(n => { n.e.style.fontSize = Math.max(15, parseFloat(getComputedStyle(n.e).fontSize) * serre) + 'px'; });

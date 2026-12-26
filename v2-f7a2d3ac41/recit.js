@@ -2,7 +2,7 @@
 // elle vibre comme un son, s'aplatit à « 0 stream », remonte à chaque contenu publié, s'envole, puis sort par la porte vers la salle suivante.
 // Les phrases sont dans index.html (section « reels »). L'histoire avance seule jusqu'aux travaux ; molette, glissé ou clic la font avancer ou reculer.
 export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
-  const $ = s => document.querySelector(s), R = $('#reels'), temps = [...R.querySelectorAll('.temps')], suite = $('#avancer2'), compteur = $('#compteur'), ecoute = $('#ecouter');
+  const $ = s => document.querySelector(s), R = $('#reels'), temps = [...R.querySelectorAll('.temps')], suite = $('#avancer2'), compteur = $('#compteur'), direct = $('#direct'), ecoute = $('#ecouter');
   const TRAVAUX = 5, FIN = temps.length - 1, N = 960, ONDE = REELS.son.onde, toutes = ['basic', 'avance'].flatMap(k => REELS[k].videos.map((v, i) => ({ k, i, v })));
   const borne = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lis = x => { x = borne(x); return x * x * (3 - 2 * x); }, mel = (a, b, k) => a + (b - a) * k;
   const LUMIERE = [.5, .15, .36, .62, 1.12, .26, .4, .38], VIF = [1, 0, .55, 1, 1, .8, 1, 1], FORCE = [1, .8, 1, 1, 1, .5, 1, 1], TETE = [1, .8, .93, .95, 1, 1, 1, .99], VOLUME = [1, .18, .45, .8, 1, .4, .55, .7];
@@ -50,7 +50,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
   const charge = new THREE.TextureLoader(), posts = toutes.map(({ v }) => { const t = charge.load(v.affiche); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 9 / 16), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false, opacity: 0 })); m.renderOrder = 15; m.visible = false; scene.add(m); return m; });
 
   const av = new THREE.Vector3(), dr = new THREE.Vector3(), ht = new THREE.Vector3(), P = Array.from({ length: N }, () => new THREE.Vector3()), T = new THREE.Vector3(), V = new THREE.Vector3(), A = new THREE.Vector3(), tourne = new THREE.Quaternion(), axe = new THREE.Vector3(0, 1, 0);
-  const dans = (x, y, d, w) => { const h = Math.tan(cam.fov * Math.PI / 360) * d; return w.copy(cam.position).addScaledVector(av, d).addScaledVector(dr, x * h * asp).addScaledVector(ht, y * h); };
+  const dans = (x, y, d, w) => { const h = Math.tan(cam.fov * Math.PI / 360) / cam.zoom * d; return w.copy(cam.position).addScaledVector(av, d).addScaledVector(dr, x * h * asp).addScaledVector(ht, y * h); };
   function batir() {
     cam.updateMatrixWorld(); dr.setFromMatrixColumn(cam.matrixWorld, 0); ht.setFromMatrixColumn(cam.matrixWorld, 1); av.setFromMatrixColumn(cam.matrixWorld, 2).negate();
     for (let i = 0; i < N; i++) dans(ou[i * 3], ou[i * 3 + 1], ou[i * 3 + 2], P[i]);
@@ -78,7 +78,8 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
 
   function montrer() {
     temps.forEach((e, i) => { e.classList.toggle('la', dedans && i === n); e.inert = !(dedans && i === n); });
-    suite.firstElementChild.textContent = n < TRAVAUX ? 'Voir mon travail' : n < FIN ? 'Continuer' : 'Découvrir mes travaux';
+    direct.classList.toggle('passe', n >= TRAVAUX); direct.inert = n >= TRAVAUX;
+    suite.firstElementChild.textContent = n < TRAVAUX ? 'Continuer l’histoire' : n < FIN ? 'Continuer' : 'Découvrir mes travaux';
     jouerVues(dedans && n === TRAVAUX);
   }
   function aller(i, auto) {
@@ -86,7 +87,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
     const d = Math.abs(i - p), pas = i > n && i - n === 1 && d <= 1.001; trajet = { de: p, a: i, t: 0, d: pas ? DUREE[n] * Math.max(.35, d) : Math.min(1.7, .75 + d * .2) }; n = i; attente = 0; montrer();
   }
   const pas = d => { if (!dedans) return false; if (d < 0 ? n <= 0 : n >= FIN) return false; aller(n + d); return true; };
-  suite.onclick = () => { n < TRAVAUX ? aller(TRAVAUX) : n < FIN ? pas(1) : partir(2); };
+  suite.onclick = () => { n < FIN ? pas(1) : partir(2); }; direct.onclick = () => aller(TRAVAUX);   // lire l'histoire à son rythme, ou passer tout de suite aux vidéos
 
   const nb = new Intl.NumberFormat('fr-FR');
   const X = {
@@ -106,7 +107,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
       const ici = POSTS(); posts.forEach((m, j) => {
         const f = j < ici.length ? lis((p - 1 - .1 - j * .72 / ici.length) / .16) * (1 - lis((p - 3.05 - j * .03) / .3)) : 0; m.visible = f > .002 && vie > .02; if (!m.visible) return;
         const b = auPoint(ici[j] + .05 * bande), l = tel ? .46 : .27 * bande, hy = l * asp * 9 / 32, parti = lis((p - 3.05 - j * .03) / .3);
-        dans(b[0], b[1] + hy + .05 + (1 - f) * (parti ? 1.1 : .5), b[2] - .02, m.position); const h = Math.tan(cam.fov * Math.PI / 360) * b[2]; m.scale.setScalar(l * h * asp * (.85 + .15 * f)); m.quaternion.copy(cam.quaternion).multiply(tourne.setFromAxisAngle(axe, .28 - .06 * j)); m.material.opacity = f * vie;
+        dans(b[0], b[1] + hy + .05 + (1 - f) * (parti ? 1.1 : .5), b[2] - .02, m.position); const h = Math.tan(cam.fov * Math.PI / 360) / cam.zoom * b[2]; m.scale.setScalar(l * h * asp * (.85 + .15 * f)); m.quaternion.copy(cam.quaternion).multiply(tourne.setFromAxisAngle(axe, .28 - .06 * j)); m.material.opacity = f * vie;
       });
       renderer.render(scene, cam);
       // le compteur se lit juste sous la phrase, jamais dessus

@@ -70,11 +70,11 @@ body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 .accueil{display:flex;flex-direction:column;justify-content:flex-end;padding:0 var(--marge) var(--bas)}
 .reels-texte{position:absolute;left:var(--marge);bottom:var(--bas);}
 .nom{margin:0;font-weight:400;font-size:clamp(40px,4.7vw,84px);line-height:.94;letter-spacing:-.018em}
-.accueil .nom{font-size:clamp(42px,5.4vw,100px)}
+/* le nom et la phrase se lisent sur l'écran d'ouverture ; dans la salle, seul le personnage parle (sur téléphone, le nom reste au-dessus de sa phrase) */
+@media (min-aspect-ratio:1/1){.accueil .nom,.accueil .accroche{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .nom i{font-style:normal}
 .accroche{margin:14px 0 0;font-size:clamp(20px,1.75vw,28px);line-height:1.25;max-width:25ch;text-wrap:balance}
 .reels .accroche{max-width:none}
-.aide{margin:8px 0 0;color:var(--doux)}
 .avancer{position:fixed;right:var(--marge);bottom:var(--bas);min-height:48px;display:flex;align-items:flex-end;gap:18px;font-size:clamp(25px,2.1vw,34px);line-height:1.15;pointer-events:none;text-shadow:var(--ombre)}
 .accueil:not(.cache) .avancer,.reels.vu .avancer{pointer-events:auto}
 .fleche{width:20px;height:56px;flex:none;overflow:visible;transition:transform .45s var(--courbe)}
@@ -103,7 +103,7 @@ body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 @media (max-aspect-ratio:1/1){
   .parole{position:static;width:auto;margin-top:5px}.parole::before{display:none}
   .parole-dit{font-size:clamp(17px,5.2vw,30px);margin-bottom:6px}.reponse{font-size:clamp(17px,5.2vw,28px)}
-  .accueil .accroche,.accueil .aide{display:none}
+  .accueil .accroche{display:none}
   .accueil .nom{font-size:min(8.4vw,64px);white-space:nowrap}
   /* une seule action saute aux yeux : la trace orange pleine */
   .parole-reponses{align-items:center}
@@ -270,7 +270,11 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
 .chargement.fini{opacity:0;pointer-events:none}
 .charge-logo{width:min(34vw,170px);height:auto}
 .charge-logo path{fill:none;stroke:var(--orange);stroke-width:18;stroke-dasharray:var(--l,20000);stroke-dashoffset:var(--o,20000);transition:stroke-dashoffset .3s}
-.chargement p{margin:0;font-size:22px;font-variant-numeric:lining-nums tabular-nums}
+.chargement p{margin:0;text-align:center}
+.chargement .nom{font-size:min(9.4vw,14vh,120px);white-space:nowrap}
+.chargement .accroche{max-width:calc(100vw - 2*var(--marge))}
+@media (max-aspect-ratio:1/1){.chargement .accroche span{display:block}}
+.charge-pct{font-size:19px;color:var(--doux);font-variant-numeric:lining-nums tabular-nums}
 
 /* ---------- téléphone ---------- */
 @media (max-width:760px),(pointer:coarse) and (max-width:1024px){
@@ -285,7 +289,6 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   .avancer{position:static;margin-top:16px;font-size:26px;align-items:center}
   .fleche{height:34px;width:16px}
   .fil{font-size:20px}
-  .aide{font-size:18px}
   .lecteur-bas{flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
@@ -307,6 +310,11 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
 .recit-bas{position:absolute;inset:auto var(--marge) var(--bas);display:flex;justify-content:center;align-items:center;gap:clamp(40px,4vw,72px)}
 .recit-bas .avancer{position:static;margin:0;align-items:center}
 .recit-bas .fleche{height:38px}
+/* « Continuer l'histoire » au milieu, les deux autres de chaque côté, plus discrets */
+.direct{min-height:48px;font-size:clamp(22px,1.7vw,27px);transition:opacity .4s}
+.direct.passe{opacity:0;visibility:hidden}
+.vu .direct{pointer-events:auto}
+@media (min-aspect-ratio:1/1){.recit-bas{display:grid;grid-template-columns:1fr auto 1fr}.recit-bas .ecouter{justify-self:end}.recit-bas .direct{justify-self:start}}
 /* le récit se lit sur un seul axe, au milieu : la phrase, le chiffre dessous, puis les boutons */
 @media (min-aspect-ratio:1/1){
   .temps h2{left:var(--marge);right:var(--marge);margin:0 auto;top:clamp(76px,12vh,150px);text-align:center;max-width:22em;font-size:clamp(34px,min(5vw,8.4vh),104px)}
@@ -355,7 +363,8 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   .grand h2{font-size:clamp(40px,min(12.5vw,9vh),100px)}
   .compteur{left:var(--marge);font-size:clamp(24px,3.4vw,36px)}.compteur b{font-size:clamp(60px,min(17vw,11vh),130px)}
   .chemin span{font-size:clamp(23px,min(7.2vw,5vh),52px)}.chemin b{left:22px;bottom:auto;top:-.55em;max-width:none;white-space:nowrap}
-  .recit-bas{justify-content:space-between;gap:16px}
+  .recit-bas{flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+  .recit-bas .avancer{order:-1;flex-basis:100%}
   .recit-bas .avancer{font-size:24px;gap:12px}
   .raconte .suites .avancer{display:none}
   .piste{left:0;right:0;top:calc(clamp(80px,13vh,150px) + clamp(32px,min(10vw,7.5vh),76px)*3.2);bottom:calc(var(--bas) + 64px)}
@@ -367,14 +376,13 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   :root{--marge:clamp(18px,4vw,56px);--bas:calc(env(safe-area-inset-bottom,0px) + 10px)}
   .haut{top:4px;gap:clamp(12px,2.2vw,24px)}.lien{font-size:17px}
-  .accueil .accroche,.accueil .aide{display:none}
-  .accueil .nom{font-size:36px}
+  .charge-logo{width:70px}.chargement{gap:8px}
   .parole{width:250px}.parole-dit{font-size:19px;margin-bottom:2px}.reponse{font-size:19px;min-height:40px}
   .parole-reponses{flex-flow:row wrap;gap:0 22px}
   .temps h2{top:54px;font-size:clamp(26px,8.6vh,38px)}.temps.grand h2{font-size:clamp(34px,12vh,54px)}
   .temps .pas-que{font-size:24px}
   .compteur{top:0;font-size:19px}
-  .recit-bas,.suites{gap:4px 36px}.avancer,.ecouter,#btnGalerie{font-size:20px}
+  .recit-bas,.suites{gap:4px 36px}.avancer,.ecouter,.direct,#btnGalerie{font-size:20px}
   .recit-bas .fleche,.reels-texte .fleche{height:28px;width:12px}
   .travaux{inset:56px var(--marge) 62px;gap:10px}
   .rang{grid-template-columns:88px minmax(0,1fr)}.rang h3{font-size:22px}

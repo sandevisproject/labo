@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1225b">
+<link rel="stylesheet" href="style.css?v=1226a">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -23,7 +23,9 @@
 
 <div class="chargement" id="chargement" role="status">
   <svg class="charge-logo" viewBox="0 0 3000 3000" aria-hidden="true"><path id="chargePath" d=""/></svg>
-  <p><span id="chargePct">0</span> %</p>
+  <p class="nom" id="ouvreNom"></p>
+  <p class="accroche" id="ouvrePhrase"></p>
+  <p class="charge-pct"><span id="chargePct">0</span> %</p>
 </div>
 
 <header class="haut">
@@ -41,7 +43,6 @@
 <div class="accueil cache" id="accueil">
   <h1 class="nom" id="nom"></h1>
   <p class="accroche" id="accroche"></p>
-  <p class="aide" id="aide">Faites tourner le mur, cliquez sur un projet.</p>
   <div class="parole" id="parole">
     <p class="parole-dit" aria-live="polite"></p>
     <div class="parole-reponses"></div>
@@ -60,7 +61,8 @@
   <p class="compteur" id="compteur" aria-hidden="true"><b>0</b> <span>stream</span></p>
   <div class="recit-bas">
   <button class="bouton ecouter" id="ecouter" type="button"><span>Écouter</span><span class="long">&nbsp;le son</span></button>
-  <button class="avancer" id="avancer2" type="button"><span>Voir mon travail</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+  <button class="avancer" id="avancer2" type="button"><span>Continuer l’histoire</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+  <button class="bouton direct" id="direct" type="button">Voir mon travail</button>
   </div>
 </section>
 
@@ -152,6 +154,6 @@
 
 <main class="grille" id="grille" hidden></main>
 
-<script type="module" src="main.js?v=1225b"></script>
+<script type="module" src="main.js?v=1226a"></script>
 </body>
 </html>

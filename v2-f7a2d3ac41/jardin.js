@@ -1,13 +1,13 @@
 // La salle contact : le jardin (blender/jardin.py), où une grappe d'écrans descend du ciel et flotte, accrochée à rien.
 // Trois couches rendues séparément, le jardin, la grappe et son halo ; ici on les anime ensemble, avec le reflet dans l'eau.
-export async function creerJardin({ THREE, APP, gsap, uAsp }) {
+export async function creerJardin({ THREE, APP, gsap, uAsp, uGros }) {
   const base = `plaques/${APP}-`, ch = new THREE.TextureLoader();
   const image = (f, pre) => new Promise((ok, non) => ch.load(f, t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.premultiplyAlpha = !!pre; t.needsUpdate = true; ok(t); }, undefined, non));
   const [J, fond, grappe, halo, ecrans, masque] = await Promise.all([fetch(base + 'jardin.json').then(r => r.json()), image(base + 'jardin.webp'), image(base + 'grappe.webp', true), image(base + 'grappe-halo.webp'), image(base + 'grappe-ecrans.webp'), image(base + 'jardin-masque.webp')]);
   ecrans.magFilter = ecrans.minFilter = THREE.NearestFilter;
-  const u = { uFond: { value: fond }, uGrappe: { value: grappe }, uHalo: { value: halo }, uEcrans: { value: ecrans }, uMasque: { value: masque }, uAsp, uT: { value: 0 }, uForce: { value: 1 }, uHaut: { value: 1.2 }, uLum: { value: 0 }, uEau: { value: J.eau }, uCentre: { value: J.centre } };
+  const u = { uFond: { value: fond }, uGrappe: { value: grappe }, uHalo: { value: halo }, uEcrans: { value: ecrans }, uMasque: { value: masque }, uAsp, uGros, uT: { value: 0 }, uForce: { value: 1 }, uHaut: { value: 1.2 }, uLum: { value: 0 }, uEau: { value: J.eau }, uCentre: { value: J.centre } };
   const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u,
-    vertexShader: 'varying vec2 vUv; uniform float uAsp; void main(){ vUv = vec2(.5 + (uv.x - .5) * uAsp, uv.y); gl_Position = vec4(position.xy, 0., 1.); }',
+    vertexShader: 'varying vec2 vUv; uniform float uAsp, uGros; void main(){ vUv = vec2(.5 + (uv.x - .5) * uAsp, .5 + (uv.y - .5) / uGros); gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `varying vec2 vUv; uniform sampler2D uFond, uGrappe, uHalo, uEcrans, uMasque; uniform float uT, uForce, uHaut, uLum, uEau, uCentre;
       float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
       float dans(vec2 q){ vec2 a = step(0., q) * step(q, vec2(1.)); return a.x * a.y; }

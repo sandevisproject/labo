@@ -10,11 +10,11 @@ export async function creerTraversee({ THREE, APP, suite = '' }) {
     const t = new THREE.VideoTexture(v); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.colorSpace = THREE.NoColorSpace;
     return { v, t };
   };
-  const u = { uDemi: { value: C.masque === false ? 0 : .5 }, uMap: { value: null }, uAsp: { value: 1 }, uAlpha: { value: 0 } };
+  const u = { uDemi: { value: C.masque === false ? 0 : .5 }, uMap: { value: null }, uAsp: { value: 1 }, uGros: { value: 1 }, uAlpha: { value: 0 } };
   const quad = masque => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, uniforms: u,
-      vertexShader: 'varying vec2 vUv; uniform float uAsp; void main(){ vUv = vec2(.5 + (uv.x - .5) * uAsp, uv.y); gl_Position = vec4(position.xy, 0., 1.); }',
+      vertexShader: 'varying vec2 vUv; uniform float uAsp, uGros; void main(){ vUv = vec2(.5 + (uv.x - .5) * uAsp, .5 + (uv.y - .5) / uGros); gl_Position = vec4(position.xy, 0., 1.); }',
       fragmentShader: `varying vec2 vUv; uniform sampler2D uMap; uniform float uAlpha, uDemi;
         void main(){ vec2 q = clamp(vUv, 0.002, .998); vec2 hb = max(max(-vUv, vUv - 1.), 0.); float bord = 1. - smoothstep(0., .05, max(hb.x, hb.y));
           vec3 c = texture2D(uMap, vec2(q.x, uDemi + q.y * (1. - uDemi))).rgb * bord;
@@ -29,7 +29,7 @@ export async function creerTraversee({ THREE, APP, suite = '' }) {
   const interp = (L, f, w) => { const i = Math.max(0, Math.min(N - 1, Math.floor(f))), j = Math.min(N - 1, i + 1), k = Math.max(0, Math.min(1, f - i)); return w.set(...[0, 1, 2].map(n => L[i][n] + (L[j][n] - L[i][n]) * k)); };
   const T = {
     C, N, u, fond, devant, actif: null,
-    taille(aspect) { u.uAsp.value = aspect / C.rapport; },
+    taille(aspect) { u.uGros.value = C.rapport < 1.5 ? 1 : Math.max(1, Math.min(1.4, aspect / C.rapport)); u.uAsp.value = aspect / C.rapport / u.uGros.value; },
     preparerRetour() { if (!films.retour) { films.retour = film('retour'); films.retour.catch(() => { films.retour = null; }); } },
     pose(f, p, v) { interp(C.pos, f, p); interp(C.vise, f, v); },
     // sens : 1 aller, 0 retour ; suivre(f) reçoit l'image montrée ; se termine à la fin, échoue si la vidéo ne part pas

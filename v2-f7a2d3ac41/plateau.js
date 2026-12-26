@@ -1,6 +1,6 @@
 // La salle des réels : un plateau de tournage. Le décor vient de Blender (blender/plateau.py) ;
 // ici on ajoute ce qui vit : les deux silhouettes en nuage de points et l'image du moniteur de la caméra.
-import { creerPoints } from './points.js?v=1225b';
+import { creerPoints } from './points.js?v=1226a';
 export async function creerPlateau({ THREE, APP, MOBILE, REELS, videosPage, couche, tex }) {
   const base = `plaques/${APP}-`;
   const [infos, brut] = await Promise.all([fetch(base + 'points.json').then(r => r.json()), fetch(base + 'points.bin').then(r => r.arrayBuffer())]);
@@ -30,7 +30,7 @@ export async function creerPlateau({ THREE, APP, MOBILE, REELS, videosPage, couc
   const P = {
     pret: () => { const i = fond.userData.u.uMap.value.image; return !!(i && (i.complete ?? true) && i.width); },
     cam, scene, points, vids, u,
-    taille(l, h, ratioPixels) { cam.aspect = l / h; cam.updateProjectionMatrix(); nuage.taille(h, ratioPixels); },
+    taille(l, h, ratioPixels) { cam.aspect = l / h; cam.updateProjectionMatrix(); nuage.taille(h * cam.zoom, ratioPixels); },
     entrer() { if (dedans) return; dedans = true; for (const k in vids) vids[k].v.play().catch(() => {}); },
     sortir() { dedans = false; for (const k in vids) vids[k].v.pause(); },
     survoler(k) { moniteur.material.map = vids[k].t; moniteur.userData.k = k; },
