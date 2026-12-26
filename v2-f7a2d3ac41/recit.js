@@ -3,7 +3,7 @@
 // Les phrases sont dans index.html (section « reels »). L'histoire avance seule jusqu'aux travaux ; molette, glissé ou clic la font avancer ou reculer.
 export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
   const $ = s => document.querySelector(s), R = $('#reels'), temps = [...R.querySelectorAll('.temps')], suite = $('#avancer2'), compteur = $('#compteur'), direct = $('#direct'), ecoute = $('#ecouter');
-  const TRAVAUX = 5, FIN = temps.length - 1, N = 960, ONDE = REELS.son.onde, toutes = ['basic', 'avance'].flatMap(k => REELS[k].videos.map((v, i) => ({ k, i, v })));
+  const TRAVAUX = 5, FIN = temps.length - 1, N = 960, ONDE = REELS.son.onde, toutes = ['basic', 'avance'].flatMap(k => REELS[k].videos.slice(0, 3).map((v, i) => ({ k, i, v })));   // les images posées sur la courbe : les trois premiers réels de chaque rang
   const borne = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lis = x => { x = borne(x); return x * x * (3 - 2 * x); }, mel = (a, b, k) => a + (b - a) * k;
   const LUMIERE = [.5, .15, .36, .62, 1.12, .26, .4, .38], VIF = [1, 0, .55, 1, 1, .8, 1, 1], FORCE = [1, .8, 1, 1, 1, .5, 1, 1], TETE = [1, .8, .93, .95, 1, 1, 1, .99], VOLUME = [1, .18, .45, .8, 1, .4, .55, .7];
   const DUREE = [1.3, 3.4, 2.6, 1.5, 1.2, 1.9, 2.4], PAUSE = [2.3, 2.6, 1.9, 2.2, 2.3];
@@ -68,9 +68,14 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
   let mesure = 0; const sous = temps.map(() => 0);
   const mesurer = () => temps.forEach((e, i) => { const h = e.querySelector('h2'); if (h) sous[i] = h.offsetTop + h.offsetHeight; const q = e.querySelector('.pas-que'); if (q) q.style.top = sous[i] + h.offsetHeight / Math.max(1, Math.round(h.offsetHeight / parseFloat(getComputedStyle(h).fontSize))) * .35 + 'px'; });
   document.fonts && document.fonts.ready.then(() => { mesurer(); mesure = 0; });
+  // sur grand écran, on choisit le nombre de colonnes qui donne les plus grandes vignettes, quel que soit le nombre de réels
+  const ranger = () => { const T = $('#travaux'), g = getComputedStyle(T), e = Math.min(20, Math.max(10, L * .011)), tete = Math.min(190, Math.max(110, L * .1)), W = T.clientWidth - tete, A = T.clientHeight - (parseFloat(g.rowGap) || 24); let mieux = 0;
+    for (let c = 3; c < 7; c++) { const l = ['basic', 'avance'].reduce((a, k) => a + Math.ceil(REELS[k].videos.length / c), 0), w = Math.min((W - (c - 1) * e) / c, (A - (l - 2) * e) / l * 16 / 9); if (w > mieux + 1) { mieux = w; T.style.setProperty('--c', c); T.style.setProperty('--w', Math.floor(w) + 'px'); } } };
   const vues = [...R.querySelectorAll('#travaux video')], etapesDe = [...R.querySelectorAll('.chemin span')];
   $('#travaux').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) { son.pause(); vues.forEach(v => v.pause()); lire(b.dataset.k, +b.dataset.v); } });
-  const jouerVues = oui => vues.forEach(v => { if (oui) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); });
+  let joue = false; const aLEcran = new Set(), jouer = v => { if (joue && aLEcran.has(v)) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); } else v.pause(); };
+  const jouerVues = oui => { joue = oui; vues.forEach(jouer); };
+  const guet = new IntersectionObserver(L => L.forEach(e => { aLEcran[e.isIntersecting ? 'add' : 'delete'](e.target); jouer(e.target); }), { threshold: .2 }); vues.forEach(v => guet.observe(v));   // seules les vidéos visibles tournent
 
   /* le son, seulement si on le demande ; il baisse et remonte avec l'histoire */
   const son = new Audio(); son.preload = 'none'; son.src = REELS.son.media; son.loop = true;
@@ -95,7 +100,7 @@ export function creerRecit({ THREE, REELS, cam, esc, lire, partir }) {
     entrer() { dedans = true; n = 0; p = 0; trajet = null; seul = true; attente = -.6; u0 = 0; montrer(); },
     sortir() { if (!dedans) return; dedans = false; son.pause(); montrer(); return new Promise(o => setTimeout(o, 420)); },
     reprendre() { if (dedans && n === TRAVAUX) jouerVues(true); },
-    taille(l, h) { L = l; H = h; asp = l / h; tel = asp < 1; bande = tel ? 1 : Math.min(1, (h < 480 ? 2.3 : 1.72) / asp); mesurer(); if (tel && mesure) { mesure = 0; etapesDe.forEach(e => { e.firstElementChild.style.cssText = ''; }); } },
+    taille(l, h) { L = l; H = h; asp = l / h; tel = asp < 1; bande = tel ? 1 : Math.min(1, (h < 480 ? 2.3 : 1.72) / asp); mesurer(); ranger(); if (tel && mesure) { mesure = 0; etapesDe.forEach(e => { e.firstElementChild.style.cssText = ''; }); } },
     dessiner(renderer, dt, t, bloque) {
       dt = Math.min(dt, .1); vie += ((dedans ? 1 : 0) - vie) * (1 - Math.exp(-dt * (dedans ? 2.4 : 9))); if (vie < .004 && !dedans) return;
       if (trajet) { trajet.t += dt / trajet.d; const e = borne(trajet.t), k = e < .5 ? 2 * e * e : 1 - (2 - 2 * e) ** 2 / 2; p = mel(trajet.de, trajet.a, k); if (e >= 1) { p = trajet.a; trajet = null; } }
