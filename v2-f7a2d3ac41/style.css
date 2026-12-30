@@ -40,12 +40,12 @@ body:has(.fiche.ouverte,.lecteur.ouvert) .haut{opacity:0;pointer-events:none}
 body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 
 /* ---------- la trace ---------- */
-.lien,.bouton,.avancer span,.reponse span,.coordonnees a,.fil span{position:relative;isolation:isolate}
-.lien::after,.bouton::after,.avancer span::after,.reponse span::after,.coordonnees a::after,.fil span::after{
+.lien,.bouton,.avancer span,.reponse span,.coordonnees a{position:relative;isolation:isolate}
+.lien::after,.bouton::after,.avancer span::after,.reponse span::after,.coordonnees a::after{
   content:'';position:absolute;z-index:-1;left:-.3em;right:-.3em;bottom:-.02em;height:.3em;background:var(--orange);
   -webkit-mask:url(trace.svg) center/100% 100% no-repeat;mask:url(trace.svg) center/100% 100% no-repeat;
   clip-path:inset(0 100% 0 0);transition:clip-path .45s var(--courbe),height .3s var(--courbe)}
-.lien[aria-current]::after,.avancer span::after,.reponse span::after,.coordonnees a::after,.fil.choisi span::after,.fil:focus-visible span::after{clip-path:inset(0)}
+.lien[aria-current]::after,.avancer span::after,.reponse span::after,.coordonnees a::after{clip-path:inset(0)}
 @media (hover:hover){
   .lien:hover::after,.bouton:hover::after{clip-path:inset(0)}
   .reponse:hover span::after,.avancer:hover span::after,.coordonnees a:hover::after,.bouton:hover::after{height:1.16em;left:-.45em;right:-.8em}
@@ -117,15 +117,6 @@ body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 
 /* ---------- le bureau : un fil part de chaque objet jusqu'à son nom ---------- */
 .objets{position:absolute;inset:0;pointer-events:none}
-.fil{position:absolute;margin:0;padding:0 0 var(--h);font:400 clamp(20px,1.75vw,29px)/1.15 var(--serif);transform:translate(-100%,-100%);text-align:right;white-space:nowrap;opacity:0;transition:opacity .8s calc(.9s + var(--i)*.18s);text-shadow:var(--ombre)}
-.fil span{text-shadow:0 0 3px rgba(6,7,7,.9),0 0 14px rgba(6,7,7,.85),0 0 30px rgba(6,7,7,.6)}
-.vu .fil{opacity:1}.fil{pointer-events:none}.vu button.fil span{pointer-events:auto;cursor:pointer}
-.fil::before{content:'';position:absolute;right:0;bottom:0;width:1px;height:calc(var(--h) + 1.2em);background:rgba(244,243,239,.75);transform-origin:bottom;transform:scaleY(0);transition:transform .8s calc(.7s + var(--i)*.18s)}
-.fil::after{content:'';position:absolute;right:-3px;bottom:-3px;width:7px;height:7px;border-radius:50%;background:var(--orange)}
-.vu .fil::before{transform:none}
-.fil span{display:inline-block;margin-right:13px}
-.fil:focus-visible{outline:none}
-.fil span::before{content:'';position:absolute;z-index:-2;inset:-.55em -1.1em;background:radial-gradient(closest-side,rgba(8,9,9,.44),rgba(8,9,9,.28) 50%,transparent)}
 
 /* ---------- le contact ---------- */
 .coordonnees{margin:.35em 0 0;font-size:clamp(28px,2.7vw,48px);line-height:1.3}
@@ -292,7 +283,6 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   body:not(.mode-grille) .haut #btnGrille{position:fixed;right:var(--marge);bottom:calc(var(--bas) - 5px);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em;text-decoration-color:rgba(244,243,239,.55)}
   .avancer{position:static;margin-top:16px;font-size:26px;align-items:center}
   .fleche{height:34px;width:16px}
-  .fil{font-size:20px}
   .lecteur-bas{flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
@@ -375,6 +365,23 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   .pas-que{font-size:clamp(25px,min(7.6vw,5.6vh),56px);max-width:none}
 }
 
+/* ---------- la communication : l'accompagnement, étape par étape ---------- */
+.etape p{text-wrap:balance;position:absolute;left:var(--marge);margin:0;font-size:clamp(24px,min(2vw,4.2vh),42px);line-height:1.15;opacity:0;transition:opacity .3s}
+.etape.la p{opacity:1;transition:opacity .8s calc(.4s + var(--i)*.09s)}
+.cle em{font-style:normal;position:relative;isolation:isolate;display:inline-block}
+.cle em::after{content:'';position:absolute;z-index:-1;left:-.12em;right:-.14em;bottom:-.02em;height:.2em;background:var(--orange);-webkit-mask:url(trace.svg) center/100% 100% no-repeat;mask:url(trace.svg) center/100% 100% no-repeat;clip-path:inset(0 100% 0 0)}
+.la .cle em::after{clip-path:inset(0);transition:clip-path .7s calc(.7s + var(--i)*.09s) var(--courbe)}
+.etapes button{position:absolute;min-height:44px;padding-top:20px;transform:translateX(-50%);text-align:center;text-wrap:balance;font-size:clamp(20px,min(1.6vw,3.4vh),32px);line-height:1.1;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s;text-shadow:0 0 3px rgba(6,7,7,.9),0 0 14px rgba(6,7,7,.85),0 0 30px rgba(6,7,7,.7)}
+.vu.marche .su{opacity:.62;visibility:visible;pointer-events:auto;transition:opacity .6s .3s,visibility 0s .3s}
+.vu.marche .su.ici,.vu.fini .su,.vu.marche .su:hover{opacity:1}
+#communication .recit-bas{display:flex}#communication.fini .direct{display:none}
+@media (min-aspect-ratio:1/1){.etape p{left:var(--marge);right:var(--marge);top:calc(clamp(76px,12vh,150px) + clamp(34px,min(5vw,8.4vh),104px)*1.18);text-align:center}#communication .temps h2{max-width:none}}
+@media (max-aspect-ratio:1/1){
+  .etape{padding:0}.etape h2{position:static!important}.etape.temps{inset:clamp(80px,13vh,150px) var(--marge) auto}.etape p{position:static;margin-top:.7em;font-size:22px}
+  .etapes{position:absolute;left:var(--marge);right:var(--marge);bottom:calc(var(--bas) + 62px);display:grid;justify-items:start;visibility:hidden}.fini .etapes{visibility:visible}
+  .etapes button{position:static;transform:none;padding:0;font-size:clamp(17px,4.9vw,24px);text-align:left}.vu.marche:not(.fini) .su{visibility:hidden;opacity:0}
+}
+
 /* ---------- téléphone tenu à l'horizontale : peu de hauteur, tout se resserre ---------- */
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   :root{--marge:clamp(18px,4vw,56px);--bas:calc(env(safe-area-inset-bottom,0px) + 10px)}
@@ -392,7 +399,6 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   .rang-vues span{font-size:15px;padding:20px 8px 5px}
   .chemin span{font-size:18px}.chemin b{bottom:9px}
   .piste{top:96px;bottom:60px}.besoins ul{font-size:20px}
-  .fil{font-size:16px}
   .reels .nom{font-size:32px}.suites>*,.suites>.avancer.avancer,.suites>#btnGalerie,.reels-texte .avancer{margin-top:2px}
   .coordonnees{font-size:24px;margin-top:0}
 }

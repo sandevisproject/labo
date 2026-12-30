@@ -1,8 +1,8 @@
 {
+  "_mode_d_emploi": "Les étapes de l’accompagnement, dans l’ordre de l’histoire. « dit » : la phrase, avec le nom de l’étape entre * * (il est souligné). « detail » : la petite phrase dessous. Les autres phrases sont dans index.html (section « communication »).",
   "communication": [
-    { "nom": "Session DA", "objet": "session" },
-    { "nom": "Guide sur les bonnes pratiques", "objet": "guide" },
-    { "nom": "Captation", "objet": "captation" }
-  ],
-  "management": { "nom": "Management", "objet": "carnet" }
+    { "nom": "Session DA", "dit": "On commence par une *session DA*.", "detail": "On pose ensemble votre univers et votre image." },
+    { "nom": "Guide sur les bonnes pratiques", "dit": "Vous repartez avec un *guide*.", "detail": "Les bonnes pratiques : quoi publier, quand, et comment." },
+    { "nom": "Captation", "dit": "Et on passe à la *captation*.", "detail": "On filme de quoi publier régulièrement." }
+  ]
 }

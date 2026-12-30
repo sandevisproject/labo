@@ -91,7 +91,7 @@ function grille() {
       <figcaption><b>${esc(p.titre)}</b><span>${esc([p.pour, CAT[p.categorie].toLowerCase()].filter(Boolean).join(', '))}</span></figcaption>
     </button></figure>`).join('')}</div>` + ['basic', 'avance'].map(k => `<h2 class="fiche-titre grille-titre">Réels, ${esc(REELS[k].titre.toLowerCase())}</h2>
     <div class="liste">${REELS[k].videos.map((v, i) => `<figure><button type="button" data-k="${k}" data-v="${i}"><img src="${esc(v.affiche)}" alt="${esc(v.titre)}" loading="lazy">
-      <figcaption><b>${esc(v.titre)}</b><span>${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">${esc(MISSIONS.management.nom)}</h2><h2 class="fiche-titre grille-titre">Contact</h2><p class="coordonnees">${COORD}</p>`;
+      <figcaption><b>${esc(v.titre)}</b><span>${esc(v.pour)}</span></figcaption></button></figure>`).join('')}</div>`).join('') + `<h2 class="fiche-titre grille-titre">Communication</h2><ul class="grille-liste">${MISSIONS.communication.map(m => `<li>${esc(m.nom)}</li>`).join('')}</ul><h2 class="fiche-titre grille-titre">Contact</h2><p class="coordonnees">${COORD}</p>`;
   $('#btnAccueil').onclick = () => { location.hash = ''; location.reload(); }; for (const b of ['#btnReels', '#btnGraph', '#btnBureau', '#btnContact']) $(b).hidden = true;
   let dernier = null;
   g.addEventListener('click', e => {
@@ -335,14 +335,14 @@ function scene3d() {
   let atelier = null, atelierPret = null;
   const films = {}, filmsPrets = {};      // passages 2 (plateau ↔ atelier), 3 (atelier ↔ bureau), 4 (bureau ↔ jardin)
   function chargerFilm(k) {
-    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1226b').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
+    if (!filmsPrets[k]) { filmsPrets[k] = import('./traversee.js?v=1228a').then(m => m.creerTraversee({ THREE, APP, suite: k })).then(p => { films[k] = p; taille(); if (window.__labo) window.__labo['traversee' + k] = p; }); filmsPrets[k].catch(err => { console.warn('passage indisponible', k, err); filmsPrets[k] = null; }); }
     return filmsPrets[k];
   }
   // toutes les créations, à plat : le ruban reste un décor, la galerie flotte devant la salle
   let galerie = null;
-  const galeriePrete = import('./galerie.js?v=1226b').then(g => { galerie = g.creerGalerie({ projets: DATA.projets.filter(p => p.categorie === 'graphisme' || p.galerie), artistes: DATA.artistes, estVideo, vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
+  const galeriePrete = import('./galerie.js?v=1228a').then(g => { galerie = g.creerGalerie({ projets: DATA.projets.filter(p => p.categorie === 'graphisme' || p.galerie), artistes: DATA.artistes, estVideo, vignette, esc, calme: CALME }); if (window.__labo) window.__labo.galerie = galerie; });
   galeriePrete.catch(err => console.warn('galerie indisponible', err));
-  let besoins = null; const besoinsPrets = import('./besoins.js?v=1226b').then(m => { besoins = m.creerBesoins({ THREE, mobile: MOBILE, esc }); if (window.__labo) window.__labo.besoins = besoins; });
+  let besoins = null; const besoinsPrets = import('./besoins.js?v=1228a').then(m => { besoins = m.creerBesoins({ THREE, mobile: MOBILE, esc }); if (window.__labo) window.__labo.besoins = besoins; });
   besoinsPrets.catch(err => console.warn('suite du récit indisponible', err));
   function ouvrirGalerie(seule) { if (besoins) besoins.arreter(); if (salle !== 2 || enRoute || !galerie || galerie.ouverte) return; montrerEtiquette(null); canvas.classList.remove('survol'); atelier.effleurer(false); galerie.ouvrir(() => { pointeur.set(9, 9); repos = performance.now() + 400; }, seule === true); }
   $('#btnGalerie').onclick = () => ouvrirGalerie();
@@ -359,33 +359,33 @@ function scene3d() {
   let plateau = null, traversee = null, avancee = 0, salle = 0, enRoute = false, repos = 0, minuteur = 0;
   let etape = '', imageF = 0, voile = 0, nuit = 1, noirDe = 0, part = 0, dansPlateau = false;   // état du passage
   const oeilT = new THREE.Vector3(), viseT = new THREE.Vector3(), posM = new THREE.Vector3();
-  const HASH = ['', '#reels', '#graphisme', '#communication', '#contact'], avancer = d => { if (!enRoute && salle === 1 && recit && recit.pas(d)) { repos = performance.now() + 750; return; } if (!enRoute && salle === 2 && besoins && besoins.pas(d)) { repos = performance.now() + 750; return; } aller(Math.max(0, Math.min(4, salle + d))); };
+  const HASH = ['', '#reels', '#graphisme', '#communication', '#contact'], avancer = d => { if (!enRoute && salle === 1 && recit && recit.pas(d)) { repos = performance.now() + 750; return; } if (!enRoute && salle === 2 && besoins && besoins.pas(d)) { repos = performance.now() + 750; return; } if (!enRoute && salle === 3 && bureau && bureau.suivi.pas(d)) { repos = performance.now() + 750; return; } aller(Math.max(0, Math.min(4, salle + d))); };
   // celui qui accueille, assis au pied du λ
   let hote = null, dejaVenu = false;
   function accueillir() { if (!hote || salle || !pret) return; hote.dire(dejaVenu ? 'retour' : 'debut'); dejaVenu = true; $('#parole').classList.add('vu'); }
-  import('./hote.js?v=1226b').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
+  import('./hote.js?v=1228a').then(m => m.creerHote({ THREE, APP, MOBILE, camera, boite: $('#parole'), esc, agir(r) { if (r.grille) $('#btnGrille').click(); else aller(r.salle); } }))
     .then(h => { hote = h; taille(); if (window.__labo) window.__labo.hote = h; if (pret) accueillir(); }).catch(err => console.warn('accueil indisponible', err));
   let jardin = null, jardinPret = null;
   function chargerJardin() {
-    if (!jardinPret) { jardinPret = import('./jardin.js?v=1226b').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp, uGros: ecran.uGros })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
+    if (!jardinPret) { jardinPret = import('./jardin.js?v=1228a').then(m => m.creerJardin({ THREE, APP, gsap, uAsp: ecran.uAsp, uGros: ecran.uGros })).then(j => { jardin = j; aChauffer.push(() => { j.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.jardin = j; }); jardinPret.catch(err => { console.warn('jardin indisponible', err); jardinPret = null; }); }
     return jardinPret;
   }
   let bureau = null, bureauPret = null;
   function chargerBureau() {
-    if (!bureauPret) { bureauPret = import('./bureau.js?v=1226b').then(m => m.creerBureau({ THREE, APP, MOBILE, gsap, uAsp: ecran.uAsp, uGros: ecran.uGros, boite: $('#objets'), missions: MISSIONS })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
+    if (!bureauPret) { bureauPret = import('./bureau.js?v=1228a').then(m => m.creerBureau({ THREE, APP, MOBILE, uAsp: ecran.uAsp, uGros: ecran.uGros, missions: MISSIONS, esc, partir: () => aller(4) })).then(m => { bureau = m; taille(); aChauffer.push(() => { m.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.bureau = m; }); bureauPret.catch(err => { console.warn('bureau indisponible', err); bureauPret = null; }); }
     return bureauPret;
   }
   // l'atelier est lourd : on ne le charge que lorsqu'on approche
   function chargerAtelier() {
     if (!atelierPret) {
-      atelierPret = import('./atelier.js?v=1226b').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp, uGros: ecran.uGros }))
+      atelierPret = import('./atelier.js?v=1228a').then(m => m.creerAtelier({ THREE, APP, MOBILE, gsap, tex: new THREE.TextureLoader(), couche: t => couche(t, true), uAsp: ecran.uAsp, uGros: ecran.uGros }))
         .then(a => { atelier = a; taille(); aChauffer.push(() => { a.dessiner(renderer, coucheCam, 1, 0, 0); }); if (window.__labo) window.__labo.atelier = a; });
       atelierPret.catch(err => { console.warn('atelier indisponible', err); atelierPret = null; });
       chargerFilm('2').catch(() => {});
     }
     return atelierPret;
   }
-  let coupure = null; import('./coupure.js?v=1226b').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
+  let coupure = null; import('./coupure.js?v=1228a').then(m => { coupure = m.creerCoupure({ THREE, renderer }); if (window.__labo) window.__labo.coupure = coupure; }).catch(err => console.warn('coupure indisponible', err));      // sans film, la caméra « lâche »
   async function aller(n) {
     if (enRoute || n === salle || ouvert || !pret) return; if (galerie && galerie.ouverte) galerie.fermer(); if (besoins) besoins.arreter();
     const de = salle, sens = n > de ? 1 : 0, proche = Math.abs(n - de) === 1, suite = proche && Math.min(de, n) > 0 ? String(Math.min(de, n) + 1) : ''; enRoute = true; montrerEtiquette(null); canvas.classList.remove('survol');
@@ -421,7 +421,7 @@ function scene3d() {
     if (n === 3) { $('#communication').classList.add('vu'); films[3] && films[3].preparerRetour(); chargerJardin().catch(() => {}); chargerFilm('4').catch(() => {}); }
     if (n === 4) { films[4] && films[4].preparerRetour(); $('#contact').classList.add('vu'); }
   }
-  $('#btnAccueil').onclick = $('#retourAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = () => aller(2); $('#btnContact').onclick = $('#avancer4').onclick = () => aller(4); $('#btnBureau').onclick = $('#avancer3').onclick = $('#galSortie').onclick = () => aller(3);
+  $('#btnAccueil').onclick = $('#retourAccueil').onclick = () => aller(0); $('#btnReels').onclick = () => aller(1); $('#btnGraph').onclick = () => aller(2); $('#btnContact').onclick = () => aller(4); $('#btnBureau').onclick = $('#avancer3').onclick = $('#galSortie').onclick = () => aller(3);
   apresLecture = () => { if (salle === 1) { plateau.entrer(); recit && recit.reprendre(); canvas.focus && canvas.focus(); } };
   function lireEcran(k, i = 0) { plateau.sortir(); lire(k, i); }
   // les deux boucles que montre le moniteur de la caméra
@@ -724,9 +724,9 @@ function scene3d() {
     }
     manager.onLoad = () => {};
     // la salle suivante se charge pendant qu'on regarde celle-ci
-    plateauPret = import('./plateau.js?v=1226b').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(async p => { plateau = p; try { recit = (await import('./recit.js?v=1226b')).creerRecit({ THREE, REELS, cam: p.cam, esc, lire: lireEcran, partir: n => aller(n) }); } catch (err) { console.warn('récit indisponible', err); } taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) { window.__labo.plateau = p; window.__labo.recit = recit; } });
+    plateauPret = import('./plateau.js?v=1228a').then(m => m.creerPlateau({ THREE, APP, MOBILE, videosPage, tex: new THREE.TextureLoader(), couche: t => couche(t, true) })).then(async p => { plateau = p; try { recit = (await import('./recit.js?v=1228a')).creerRecit({ THREE, REELS, cam: p.cam, esc, lire: lireEcran, partir: n => aller(n) }); } catch (err) { console.warn('récit indisponible', err); } taille(); aChauffer.push(() => p.pret() && void (p.decor(renderer, coucheCam, 1, 1), p.points3D(renderer, false, 0, 0, 1))); if (window.__labo) { window.__labo.plateau = p; window.__labo.recit = recit; } });
     plateauPret.catch(() => {});
-    import('./traversee.js?v=1226b').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
+    import('./traversee.js?v=1228a').then(m => m.creerTraversee({ THREE, APP })).then(p => { traversee = p; taille(); aChauffer.push(() => { renderer.render(p.fond, coucheCam); renderer.render(p.devant, coucheCam); }); if (window.__labo) window.__labo.traversee = p; }).catch(err => console.warn('traversée indisponible', err));
     const anim = { e: 0 };
     const tl = gsap.to(anim, {
       e: 1, duration: 4.2, paused: true, ease: 'power2.inOut', onUpdate: () => { intro = anim.e; },

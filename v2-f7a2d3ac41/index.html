@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1226b">
+<link rel="stylesheet" href="style.css?v=1228a">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -33,7 +33,7 @@
   <nav aria-label="Les salles">
     <button class="lien" id="btnReels" type="button">Réels</button>
     <button class="lien" id="btnGraph" type="button">Graphisme</button>
-    <button class="lien" id="btnBureau" type="button" aria-label="Communication et management">Com<span class="long">munication</span></button>
+    <button class="lien" id="btnBureau" type="button" aria-label="Communication">Com<span class="long">munication</span></button>
     <button class="lien" id="btnContact" type="button">Contact</button>
   </nav>
   <button class="lien" id="btnGrille" type="button">Tous les projets</button>
@@ -81,11 +81,15 @@
   </div>
 </section>
 
-<section class="reels" id="communication" aria-label="Communication et management">
-  <div class="objets" id="objets"></div>
-  <div class="reels-texte">
-    <h2 class="nom">Communication <i>et management</i></h2>
-    <button class="avancer" id="avancer4" type="button"><span>Vers le contact</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+<section class="reels" id="communication" aria-label="Communication">
+  <div class="temps"><h2 data-mots>Une bonne communication, ça se tient dans la durée.</h2></div>
+  <div class="temps"><h2 data-mots>Et vous, vous avez déjà un son à faire.</h2></div>
+  <div class="temps grand"><h2 data-mots>Alors je vous accompagne.</h2></div>
+  <div class="temps bout"><h2 data-mots>Vous faites la musique, je m’occupe de l’image.</h2></div>
+  <div class="etapes" id="etapes"></div>
+  <div class="recit-bas">
+  <button class="avancer" id="suite3" type="button"><span>Continuer l’histoire</span><svg class="fleche" viewBox="0 0 24 64" aria-hidden="true"><path d="M12 1v60M3 51l9 10 9-10"/></svg></button>
+  <button class="bouton direct" id="avancer4" type="button">Me contacter</button>
   </div>
 </section>
 
@@ -154,6 +158,6 @@
 
 <main class="grille" id="grille" hidden></main>
 
-<script type="module" src="main.js?v=1226b"></script>
+<script type="module" src="main.js?v=1228a"></script>
 </body>
 </html>
