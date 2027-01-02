@@ -90,8 +90,8 @@ body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 .suites>*,.suites>.avancer.avancer,.suites>#btnGalerie{margin-top:14px}
 
 /* ---------- celui qui accueille : sa phrase, puis ce qu'on peut lui répondre ---------- */
-.parole{position:absolute;width:clamp(280px,21vw,400px);visibility:hidden}
-.parole.vu{visibility:visible}
+.parole{position:absolute;width:clamp(330px,22vw,460px);visibility:hidden;opacity:0;transition:opacity .35s,visibility .35s}
+.parole.vu{visibility:visible;opacity:1}
 .parole::before{content:'';position:absolute;inset:-50px -110px -60px -44px;z-index:-1;background:radial-gradient(closest-side,rgba(8,9,9,.72),rgba(8,9,9,.5) 55%,transparent)}
 .parole-dit{margin:0 0 10px;font-size:clamp(24px,2vw,32px);line-height:1.18;text-wrap:balance}
 .ligne{display:block}
@@ -100,16 +100,31 @@ body:has(.fiche.ouverte)::before,body:has(.fiche.ouverte)::after{opacity:0}
 .parole-reponses{display:flex;flex-direction:column;align-items:flex-start}
 .reponse{min-height:44px;display:flex;align-items:center;font-size:clamp(21px,1.6vw,25px);line-height:1.1}
 .accueil:not(.cache) .parole.vu .reponse{pointer-events:auto}
+/* une seule action saute aux yeux : la trace orange pleine, peinte d'un geste, et qui se repeint (classe « appel », posée par hote.js) */
+.reponse.forte{min-height:58px;margin:10px 0 8px .5em;font-size:clamp(28px,min(2.3vw,4.6vh),44px);white-space:nowrap}
+.reponse.forte span,.reponse.forte:hover span{display:inline-flex;align-items:center;gap:.45em;color:var(--nuit);text-shadow:none;transform-origin:0 50%}
+.reponse.forte span::after,.reponse.forte span::before{height:1.55em;bottom:-.2em;left:-.55em;right:-1.5em}
+.reponse.forte span::after{z-index:-2}
+.reponse.forte:hover span::after{height:1.75em;bottom:-.28em;left:-.6em;right:-1.7em}
+.reponse.forte span::before{content:'';position:absolute;z-index:-1;background:#ffc182;-webkit-mask:url(trace.svg) center/100% 100% no-repeat;mask:url(trace.svg) center/100% 100% no-repeat;clip-path:inset(0 100% 0 0)}
+.vers{width:1.15em;height:.45em;flex:none;overflow:visible;transition:transform .45s var(--courbe)}
+.vers path{fill:none;stroke:currentColor;stroke-width:1.8;vector-effect:non-scaling-stroke}
+@media (hover:hover){.reponse.forte:hover .vers{transform:translateX(.25em)}}
+.parole.vu .reponse.forte span::after{animation:peindre .75s calc(var(--i)*70ms + .1s) var(--courbe) backwards}
+.reponse.forte.appel span{animation:grandir 1.5s var(--courbe)}
+.reponse.forte.appel span::before{animation:repeindre 1.25s cubic-bezier(.5,0,.3,1)}
+.reponse.forte.appel .vers{animation:pousser .75s 2 ease-in-out}
+@keyframes peindre{from{clip-path:inset(0 100% 0 0)}}
+@keyframes repeindre{0%{clip-path:inset(0 100% 0 0)}50%{clip-path:inset(0)}100%{clip-path:inset(0 0 0 100%)}}
+@keyframes grandir{35%{transform:scale(1.07)}}
+@keyframes pousser{50%{transform:translateX(.32em)}}
 @media (max-aspect-ratio:1/1){
   .parole{position:static;width:auto;margin-top:5px}.parole::before{display:none}
   .parole-dit{font-size:clamp(17px,5.2vw,30px);margin-bottom:6px}.reponse{font-size:clamp(17px,5.2vw,28px)}
   .accueil .accroche{display:none}
   .accueil .nom{font-size:min(8.4vw,64px);white-space:nowrap}
-  /* une seule action saute aux yeux : la trace orange pleine */
   .parole-reponses{align-items:center}
-  .reponse.forte{min-height:52px;margin:0 1.25em 0 .35em;font-size:clamp(23px,6.6vw,34px)}
-  .reponse.forte span{color:var(--nuit);text-shadow:none}
-  .reponse.forte span::after{height:1.5em;bottom:-.2em;left:-.5em;right:-1.7em}
+  .reponse.forte{min-height:56px;margin:0 .9em 0 .2em;font-size:clamp(23px,6.6vw,34px)}
   .parole-reponses{flex-flow:row wrap;gap:0 clamp(16px,5.4vw,30px)}
 }
 
@@ -388,7 +403,7 @@ body.mode-grille .fiche-media img{display:block;max-width:100%;max-height:74vh;h
   .haut{top:4px;gap:clamp(12px,2.2vw,24px)}.lien{font-size:17px}
   .charge-logo{width:70px}.chargement{gap:8px}
   .parole{width:250px}.parole-dit{font-size:19px;margin-bottom:2px}.reponse{font-size:19px;min-height:40px}
-  .parole-reponses{flex-flow:row wrap;gap:0 22px}
+  .parole-reponses{flex-flow:row wrap;gap:0 22px}.reponse.forte{font-size:22px;min-height:46px;margin:2px 0 2px .5em}
   .temps h2{top:54px;font-size:clamp(26px,8.6vh,38px)}.temps.grand h2{font-size:clamp(34px,12vh,54px)}
   .temps .pas-que{font-size:24px}
   .compteur{top:0;font-size:19px}
