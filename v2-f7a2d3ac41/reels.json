@@ -1,7 +1,6 @@
 {
   "basic": { "titre": "Basic", "description": "", "boucle": "medias/reels/boucle-basic.mp4", "videos": [
     { "titre": "Le garage", "pour": "Garçon Printemps", "media": "medias/reels/garage.mp4", "affiche": "medias/reels/garage.webp", "apercu": "medias/reels/apercu-garage.mp4" },
-    { "titre": "Aux Trois Baudets", "pour": "Garçon Printemps", "media": "medias/reels/baudets.mp4", "affiche": "medias/reels/baudets.webp", "apercu": "medias/reels/apercu-baudets.mp4" },
     { "titre": "Actrice", "pour": "Leila", "media": "medias/actrice-reel.mp4", "affiche": "medias/reels/actrice.webp", "apercu": "medias/reels/apercu-actrice.mp4" },
     { "titre": "La vigne", "pour": "Garçon Printemps", "media": "medias/reels/vigne.mp4", "affiche": "medias/reels/vigne.webp", "apercu": "medias/reels/apercu-vigne.mp4" },
     { "titre": "Actrice 2", "pour": "Leila", "media": "medias/reels/actrice-2.mp4", "affiche": "medias/reels/actrice-2.webp", "apercu": "medias/reels/apercu-actrice-2.mp4" },
@@ -11,6 +10,7 @@
     { "titre": "Actrice 4", "pour": "Leila", "media": "medias/reels/actrice-4.mp4", "affiche": "medias/reels/actrice-4.webp", "apercu": "medias/reels/apercu-actrice-4.mp4" } ] },
   "avance": { "titre": "Avancé", "description": "", "boucle": "medias/reels/boucle-avance.mp4", "videos": [
     { "titre": "Le canapé", "pour": "Garçon Printemps", "media": "medias/reels/canape.mp4", "affiche": "medias/reels/canape.webp", "apercu": "medias/reels/apercu-canape.mp4" },
+    { "titre": "Aux Trois Baudets", "pour": "Garçon Printemps", "media": "medias/reels/baudets.mp4", "affiche": "medias/reels/baudets.webp", "apercu": "medias/reels/apercu-baudets.mp4" },
     { "titre": "La machine à laver", "pour": "Garçon Printemps", "media": "medias/reels/machine.mp4", "affiche": "medias/reels/machine.webp", "apercu": "medias/reels/apercu-machine.mp4" },
     { "titre": "L’accordéon", "pour": "Garçon Printemps", "media": "medias/reels/accordeon.mp4", "affiche": "medias/reels/accordeon.webp", "apercu": "medias/reels/apercu-accordeon.mp4" },
     { "titre": "L’appel vidéo", "pour": "Candid", "vertical": true, "media": "medias/reels/appel.mp4", "affiche": "medias/reels/appel.webp", "apercu": "medias/reels/apercu-appel.mp4" } ] },

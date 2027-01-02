@@ -1,7 +1,7 @@
 // La salle communication : un bureau face à une grande fenêtre (blender/bureau.py).
 // Ce qui vit ici : la silhouette en points, le jardin qui bouge derrière la vitre, et l'histoire de l'accompagnement (suivi.js).
-import { creerPoints } from './points.js?v=0102a';
-import { creerSuivi } from './suivi.js?v=0102a';
+import { creerPoints } from './points.js?v=0102b';
+import { creerSuivi } from './suivi.js?v=0102b';
 export async function creerBureau({ THREE, APP, MOBILE, uAsp, uGros, missions, esc, partir }) {
   const base = `plaques/${APP}-bureau`, json = f => fetch(f).then(r => r.json()), tex = new THREE.TextureLoader();
   const image = f => new Promise((ok, non) => tex.load(f, t => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; ok(t); }, undefined, non));
